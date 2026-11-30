@@ -61,3 +61,16 @@ test('记住的学院专业只在同档优先，取本学院最新方案并保�
   assert.deepEqual(searchDirectory(directory, defaultFilters, 24, [], { college: '甲学院', program: '专业' }).courses.map((r) => r.id), [1, 2, 3, 4, 5, 6]);
   assert.equal(searchDirectory(directory, { ...filters, sort: 'reviews' }, 24, ratings, { college: '甲学院', program: '专业' }).courses[0].id, 5);
 });
+
+test('只有完整简称算作精确匹配，简称片段排在名称匹配之后', () => {
+  const directory = openDirectory({
+    version: 2, departments: ['学院'],
+    courses: [
+      [11, '日常化学物与人体健康', '4-64', 0, 'elective', null],
+      [10, 'RT实验', 'B1', 0, 'major', null],
+    ], programs: [], colleges: [],
+  });
+  const ids = (q) => searchDirectory(directory, { ...defaultFilters, q }, 24).courses.map((r) => r.id);
+  assert.deepEqual(ids('rt'), [10, 11]);
+  assert.deepEqual(ids('rcrt'), [11]);
+});

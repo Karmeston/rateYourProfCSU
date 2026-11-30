@@ -1,6 +1,6 @@
 import type { Course, CourseCatalog, CourseCatalogPage, CourseCategory, CourseSummary } from './catalog.ts';
 import { electiveTypes, type ElectiveType } from './electives.ts';
-import { aliasCodesForQuery } from './course-aliases.ts';
+import { aliasCodesForQuery, courseAliases } from './course-aliases.ts';
 
 export type DirectorySnapshot = {
   version: 2;
@@ -67,6 +67,8 @@ export function openDirectory(snapshot: DirectorySnapshot) {
 type SearchFilters = Pick<CourseCatalogPage, 'q' | 'category' | 'electiveType' | 'department' | 'program' | 'sort' | 'offset'> & { college?: string };
 type Directory = ReturnType<typeof openDirectory>;
 export type MyPlan = { college: string; program: string };
+export const planLabel = ({ college, program }: MyPlan) =>
+  [college, program].filter(Boolean).join(' / ');
 const nameOrder = new Intl.Collator('zh-CN', { numeric: true });
 
 function planCourseIds({ programs, colleges }: Directory, { college, program }: MyPlan) {
@@ -107,9 +109,10 @@ export function searchDirectory(
   const count = (course: DirectoryCourse) => byId.get(course.id)?.reviewCount ?? 0;
   if (sort === 'default' && term) {
     const preferred = myPlan ? planCourseIds(directory, myPlan) : null;
+    const exactAliases = new Set<string>(courseAliases.filter((row) => row.alias === term).map((row) => row.code));
     const relevance = (course: DirectoryCourse) => {
       const { name, code } = searchTerms.get(course.id)!;
-      if (name === term || code === term || aliases.has(course.code ?? '')) return 0;
+      if (name === term || code === term || exactAliases.has(course.code ?? '')) return 0;
       if (name.startsWith(term)) return 1;
       return name.includes(term) ? 2 : 3;
     };
