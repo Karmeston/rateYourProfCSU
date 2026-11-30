@@ -655,7 +655,7 @@ select {
 .stars {
   display: inline-block;
   position: relative;
-  color: #d7dce1;
+  color: #7d8793;
   font-size: 0.875rem;
   line-height: 1.5;
   white-space: nowrap;
@@ -1186,7 +1186,7 @@ select {
   line-height: 44px;
   width: 100%;
   text-align: center;
-  color: #cbd3dc;
+  color: #7d8793;
   border-radius: 5px;
 }
 .rating-picker label > span.selected {
