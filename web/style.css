@@ -193,7 +193,7 @@ svg {
 .brand small {
   display: block;
   color: #99a6b8;
-  font-size: 0.64rem;
+  font-size: 0.7rem;
   font-weight: 400;
   letter-spacing: 0.15em;
   margin-top: 0.35rem;
@@ -293,7 +293,7 @@ main:focus {
   display: none;
 }
 .search input::placeholder {
-  color: #84909d;
+  color: var(--muted);
 }
 .search .primary-button {
   flex-shrink: 0;
@@ -306,7 +306,7 @@ main:focus {
   border-radius: 3px;
   width: 21px;
   line-height: 22px;
-  color: #87919b;
+  color: var(--muted);
   font-size: 0.75rem;
 }
 .catalog-intro {
@@ -391,7 +391,7 @@ main:focus {
   font-size: 1.1rem;
 }
 .result-count {
-  color: #7b8490;
+  color: var(--muted);
   font-size: 0.75rem;
   flex-shrink: 0;
 }
@@ -465,7 +465,7 @@ select {
   align-items: center;
   gap: 0.4rem;
   padding: 0.25rem 0.6rem;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: #43617e;
   background: #e8eff5;
   border-radius: 4px;
@@ -513,7 +513,7 @@ select {
   align-items: center;
   gap: 0.35rem;
   color: #536e87;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   padding: 0.18rem 0.45rem;
   background: #eff4f8;
   border-radius: 4px;
@@ -562,8 +562,8 @@ select {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: #8c95a0;
-  font-size: 0.68rem;
+  color: var(--muted);
+  font-size: 0.75rem;
   margin-top: 0.35rem;
   font-variant-numeric: tabular-nums;
 }
@@ -589,7 +589,7 @@ select {
 .demo-badge {
   color: #897242;
   background: #f8f4e9;
-  font-size: 0.63rem;
+  font-size: 0.75rem;
   border-radius: 3px;
   padding: 0.05rem 0.3rem;
   font-weight: 400;
@@ -624,8 +624,8 @@ select {
 .catalog-rating small,
 .unrated small {
   display: block;
-  font-size: 0.65rem;
-  color: #8c95a0;
+  font-size: 0.75rem;
+  color: var(--muted);
   margin-top: 0.15rem;
 }
 .stars {
@@ -648,12 +648,12 @@ select {
   display: flex;
   gap: 0.8rem;
   align-items: center;
-  color: #7d8895;
+  color: var(--muted);
   font-size: 0.75rem;
 }
 .unrated > span {
   font-size: 1.55rem;
-  color: #a0acb8;
+  color: var(--muted);
 }
 .course-list:not(.course-grid) .course-card {
   display: grid;
@@ -679,8 +679,8 @@ select {
   justify-content: space-between;
   margin-top: 1.4rem;
   gap: 1rem;
-  color: #84909d;
-  font-size: 0.7rem;
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 .pagination {
   display: flex;
@@ -782,7 +782,7 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  color: #718094;
+  color: var(--muted);
   font-size: 0.75rem;
   text-decoration: none;
   margin-bottom: 1.7rem;
@@ -817,7 +817,7 @@ select {
   flex-wrap: wrap;
   gap: 1rem;
   font-size: 0.75rem;
-  color: #7a8797;
+  color: var(--muted);
   margin-top: 0.7rem;
 }
 .detail-meta > span {
@@ -908,8 +908,8 @@ select {
   font-size: 1rem;
 }
 .rating-score > span:last-child {
-  font-size: 0.65rem;
-  color: #82909f;
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 .rating-distribution {
   flex: 1;
@@ -923,8 +923,8 @@ select {
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: #7b8794;
-  font-size: 0.7rem;
+  color: var(--muted);
+  font-size: 0.75rem;
   margin: 0.12rem 0;
 }
 .rating-row[aria-pressed='true'] {
@@ -952,10 +952,10 @@ select {
   border-radius: inherit;
 }
 .rating-distribution .fine-print {
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   padding-left: 0.4rem;
   margin-top: 0.4rem;
-  color: #8e98a3;
+  color: var(--muted);
 }
 .review-list-heading {
   display: flex;
@@ -968,8 +968,8 @@ select {
   font-size: 0.9rem;
 }
 .review-list-heading h3 > span {
-  font-size: 0.7rem;
-  color: #7d8998;
+  font-size: 0.75rem;
+  color: var(--muted);
   padding: 0.15rem 0.4rem;
   border-radius: 4px;
   background: #e6e9ed;
@@ -998,8 +998,8 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  color: #8994a1;
-  font-size: 0.7rem;
+  color: var(--muted);
+  font-size: 0.75rem;
   margin-bottom: 0.85rem;
 }
 .review-author {
@@ -1027,9 +1027,9 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   padding: 0.35rem 0.65rem;
-  color: #7b8795;
+  color: var(--muted);
   background: #fff;
   border-color: #e8ecf0;
 }
@@ -1068,7 +1068,7 @@ select {
 }
 .reply-panel textarea::placeholder,
 .review-dialog textarea::placeholder {
-  color: #939eaa;
+  color: var(--muted);
 }
 .form-actions {
   display: flex;
@@ -1113,7 +1113,7 @@ select {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.8125rem;
-  color: #6a7b8f;
+  color: var(--muted);
   padding: 0.7rem 0.9rem;
   border: 1px solid #e0e7ed;
   background: #f2f5f8;
@@ -1133,8 +1133,8 @@ select {
 }
 .rating-picker legend span,
 .comment-label > span {
-  font-size: 0.6rem;
-  color: #909ba7;
+  font-size: 0.75rem;
+  color: var(--muted);
   margin-left: 0.4rem;
   font-weight: 400;
 }
@@ -1175,8 +1175,8 @@ select {
   background: #edf1f5;
 }
 .rating-hint {
-  font-size: 0.7rem;
-  color: #84909d;
+  font-size: 0.75rem;
+  color: var(--muted);
   margin-top: 0.3rem;
 }
 .review-dialog textarea {
@@ -1188,8 +1188,8 @@ select {
   display: flex;
   justify-content: space-between;
   gap: 0.5rem;
-  color: #8a96a3;
-  font-size: 0.65rem;
+  color: var(--muted);
+  font-size: 0.75rem;
   margin: 0.45rem 0 0.85rem;
 }
 .review-success {
@@ -1203,11 +1203,11 @@ select {
   height: 60px;
   border-radius: 50%;
   background: #e9f3ee;
-  color: #5e8f77;
+  color: #2f6f52;
 }
 .review-success p {
   font-size: 0.875rem;
-  color: #6c7d90;
+  color: var(--muted);
   margin: 1.2rem 0;
 }
 
@@ -1274,7 +1274,7 @@ select {
     font-size: 1.25rem;
   }
   .brand small {
-    font-size: 0.6rem;
+    font-size: 0.7rem;
   }
   .primary-nav {
     width: 100%;
@@ -1473,7 +1473,7 @@ select {
 }
 .elective-type-label {
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 .course-relations {
   padding-block: 0.2rem 1rem;
@@ -1500,8 +1500,10 @@ select {
   gap: 0.2rem 0.5rem;
 }
 .plan-list small,
-.same-name small {
+.same-name small,
+.catalog-extra small {
   color: var(--muted);
+  font-size: 0.75rem;
 }
 .course-relations details {
   margin-top: 0.6rem;
