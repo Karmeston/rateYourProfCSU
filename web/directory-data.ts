@@ -9,6 +9,8 @@ import {
   type DirectoryCourse,
   type DirectorySnapshot,
   type MyPlan,
+  type PlanRef,
+  sameNameCourses,
 } from '../shared/course-directory';
 import { pageSize, type CatalogRoute } from './routing';
 import { useData } from './use-data';
@@ -62,6 +64,7 @@ export function useDirectory(route: CatalogRoute, myPlan: MyPlan | null = null) 
   return {
     data: staticDirectoryEnabled ? results : local.data,
     facets: staticDirectoryEnabled ? directory?.facets : localFacets.data,
+    planIndex: staticDirectoryEnabled ? directory?.planIndex : undefined,
     error: staticDirectoryEnabled
       ? snapshot.error ?? (snapshot.data && !directory ? '课程目录版本暂不可用，请刷新页面。' : undefined)
       : localPlansError ?? local.error,
@@ -73,19 +76,54 @@ export function useDirectory(route: CatalogRoute, myPlan: MyPlan | null = null) 
   };
 }
 
+type LoadedDirectory = ReturnType<typeof openDirectory> & { byId: Map<number, DirectoryCourse> };
 // One parsed copy per page load; the hashed snapshot itself comes from the browser cache.
-let directoryCourses: Promise<Map<number, DirectoryCourse>> | undefined;
-function loadDirectoryCourses() {
-  directoryCourses ??= fetch(snapshotUrl, { signal: AbortSignal.timeout(20000) })
+let loadedDirectory: Promise<LoadedDirectory> | undefined;
+function loadDirectory() {
+  loadedDirectory ??= fetch(snapshotUrl, { signal: AbortSignal.timeout(20000) })
     .then((response) => {
       if (!response.ok) throw new Error('Directory unavailable');
       return response.json() as Promise<DirectorySnapshot>;
     })
-    .then((snapshot) => new Map(openDirectory(snapshot).courses.map((course) => [course.id, course])));
-  directoryCourses.catch(() => {
-    directoryCourses = undefined;
+    .then((snapshot) => {
+      const directory = openDirectory(snapshot);
+      return { ...directory, byId: new Map(directory.courses.map((course) => [course.id, course])) };
+    });
+  loadedDirectory.catch(() => {
+    loadedDirectory = undefined;
   });
-  return directoryCourses;
+  return loadedDirectory;
+}
+
+export type CourseRelations = {
+  plans: PlanRef[];
+  sameName: { course: DirectoryCourse; plans: PlanRef[] }[];
+};
+// Plans and same-name entries for any listed course, electives included.
+// undefined: loading or unavailable (static directory off, course not listed, snapshot failed).
+export function useCourseRelations(id: number | undefined): CourseRelations | undefined {
+  const [state, setState] = useState<{ id: number; relations: CourseRelations | undefined }>();
+  useEffect(() => {
+    if (!staticDirectoryEnabled || id === undefined) return;
+    let active = true;
+    void loadDirectory().then((directory) => {
+      const course = directory.byId.get(id);
+      const plansOf = (courseId: number) => directory.planIndex.get(courseId) ?? [];
+      return course && {
+        plans: plansOf(id),
+        sameName: sameNameCourses(directory, course)
+          .map((other) => ({ course: other, plans: plansOf(other.id) }))
+          // Entries in current plans are the likelier match, so they come first.
+          .sort((a, b) => Number(!a.plans.length) - Number(!b.plans.length) || a.course.id - b.course.id),
+      };
+    }, () => undefined).then((relations) => {
+      if (active) setState({ id, relations });
+    });
+    return () => {
+      active = false;
+    };
+  }, [id]);
+  return state && state.id === id ? state.relations : undefined;
 }
 
 // Course details without elective guidance come from the static directory, saving an API call.
@@ -95,8 +133,8 @@ export function useDirectoryCourse(id: string): DirectoryCourse | null | undefin
   useEffect(() => {
     if (!staticDirectoryEnabled) return;
     let active = true;
-    void loadDirectoryCourses()
-      .then((courses) => courses.get(Number(id)) ?? null, () => null)
+    void loadDirectory()
+      .then((directory) => directory.byId.get(Number(id)) ?? null, () => null)
       .then((course) => {
         if (active) setState({ id, course: course?.category === 'elective' ? null : course });
       });

@@ -27,6 +27,7 @@ export const listElectiveTypes = (used: ReadonlySet<string | null>) =>
   (Object.keys(electiveTypes) as ElectiveType[]).filter((type) => used.has(type));
 
 export type CourseRating = [id: number, average: number, count: number];
+export type PlanRef = { college: string; program: string; year: number | null };
 export type DirectoryCourse = Omit<Course, 'departmentSourceYear'>;
 const searchText = (value: string) => value.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
 
@@ -61,15 +62,57 @@ export function openDirectory(snapshot: DirectorySnapshot) {
   const searchTerms = new Map(courses.map((course) => [
     course.id, { name: searchText(course.name), code: searchText(course.code ?? '') },
   ]));
-  return { courses, programs, colleges, searchTerms, facets: { ...facets, colleges: collegeFacets } };
+  // Latest major plans (minors excluded) that list each course, under the college that runs the plan.
+  const planIndex = new Map<number, PlanRef[]>();
+  for (const [college, members] of colleges) {
+    for (const [program, years] of members) {
+      if (isMinorProgram(program)) continue;
+      const year = latestPlanYear(years.keys());
+      if (year === undefined) continue;
+      for (const id of years.get(year) ?? []) {
+        const plans = planIndex.get(id);
+        if (plans) plans.push({ college, program, year });
+        else planIndex.set(id, [{ college, program, year }]);
+      }
+    }
+  }
+  const sameName = new Map<string, DirectoryCourse[]>();
+  for (const course of courses) {
+    const key = searchTerms.get(course.id)!.name;
+    const group = sameName.get(key);
+    if (group) group.push(course);
+    else sameName.set(key, [course]);
+  }
+  return {
+    courses, programs, colleges, searchTerms, planIndex, sameName,
+    facets: { ...facets, colleges: collegeFacets },
+  };
 }
 
 type SearchFilters = Pick<CourseCatalogPage, 'q' | 'category' | 'electiveType' | 'department' | 'program' | 'sort' | 'offset'> & { college?: string };
 type Directory = ReturnType<typeof openDirectory>;
+const nameOrder = new Intl.Collator('zh-CN', { numeric: true });
 export type MyPlan = { college: string; program: string };
 export const planLabel = ({ college, program }: MyPlan) =>
   [college, program].filter(Boolean).join(' / ');
-const nameOrder = new Intl.Collator('zh-CN', { numeric: true });
+
+export function isMyPlan(plan: PlanRef, myPlan: MyPlan | null) {
+  if (!myPlan) return false;
+  if (myPlan.program) return plan.program === myPlan.program && (!myPlan.college || plan.college === myPlan.college);
+  return plan.college === myPlan.college;
+}
+
+// The saved plan first, then the same college, then by college and program name.
+export function orderPlans(plans: readonly PlanRef[], myPlan: MyPlan | null) {
+  const rank = (plan: PlanRef) => isMyPlan(plan, myPlan) ? 0 : plan.college === myPlan?.college ? 1 : 2;
+  return [...plans].sort((a, b) => rank(a) - rank(b) ||
+    nameOrder.compare(a.college, b.college) || nameOrder.compare(a.program, b.program));
+}
+
+// Other listed entries whose name matches after width, case and space normalization.
+export function sameNameCourses(directory: Directory, course: Pick<DirectoryCourse, 'id' | 'name'>) {
+  return (directory.sameName.get(searchText(course.name)) ?? []).filter((other) => other.id !== course.id);
+}
 
 function planCourseIds({ programs, colleges }: Directory, { college, program }: MyPlan) {
   const scoped = college ? colleges.get(college) : programs;
@@ -119,6 +162,7 @@ export function searchDirectory(
     matched.sort((a, b) => relevance(a) - relevance(b) ||
       Number(preferred?.has(b.id) ?? false) - Number(preferred?.has(a.id) ?? false) ||
       count(b) - count(a) ||
+      Number(directory.planIndex.has(b.id)) - Number(directory.planIndex.has(a.id)) ||
       Number(a.department === '待核实') - Number(b.department === '待核实') ||
       searchTerms.get(a.id)!.name.length - searchTerms.get(b.id)!.name.length || a.id - b.id);
   }

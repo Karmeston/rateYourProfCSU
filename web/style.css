@@ -567,6 +567,25 @@ select {
   margin-top: 0.35rem;
   font-variant-numeric: tabular-nums;
 }
+.card-plans {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.4rem;
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.mine-badge {
+  flex-shrink: 0;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: #e6f0fa;
+  color: #00508f;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
 .demo-badge {
   color: #897242;
   background: #f8f4e9;
@@ -1455,6 +1474,55 @@ select {
 .elective-type-label {
   color: var(--muted);
   font-size: 0.7rem;
+}
+.course-relations {
+  padding-block: 0.2rem 1rem;
+  margin-bottom: 0.4rem;
+  border-bottom: 1px solid #d8dfe5;
+  font-size: 0.875rem;
+}
+.course-relations h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1rem;
+}
+.plan-list,
+.same-name ul {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.5rem;
+}
+.plan-list small,
+.same-name small {
+  color: var(--muted);
+}
+.course-relations details {
+  margin-top: 0.6rem;
+}
+.course-relations summary {
+  cursor: pointer;
+}
+.course-relations details[open] > summary {
+  margin-bottom: 0.6rem;
+}
+.same-name li {
+  padding-block: 0.15rem 0.45rem;
+  border-bottom: 1px solid #e5e9ed;
+}
+.same-name a {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+  align-items: baseline;
+  min-height: 32px;
+  font-variant-numeric: tabular-nums;
 }
 .elective-guidance {
   margin-bottom: 1.5rem;

@@ -18,6 +18,8 @@ import { EmptyState, ErrorState, LoadingCards } from './ui';
 import { CatalogFiltersPanel } from './catalog-filters';
 import { useDirectory } from './directory-data';
 import { useMyPlan } from './my-plan';
+import type { MyPlan, PlanRef } from '../shared/course-directory';
+import { PlanSummary } from './plan-summary';
 
 function Search({ route }: { route: CatalogRoute }) {
   const [query, setQuery] = useState(route.q);
@@ -65,7 +67,19 @@ function Search({ route }: { route: CatalogRoute }) {
   );
 }
 
-function CourseCard({ course, from, showRatings }: { course: CourseSummary; from: string; showRatings: boolean }) {
+function CourseCard({
+  course,
+  from,
+  showRatings,
+  plans,
+  myPlan,
+}: {
+  course: CourseSummary;
+  from: string;
+  showRatings: boolean;
+  plans?: readonly PlanRef[];
+  myPlan: MyPlan | null;
+}) {
   return (
     <li className="course-card">
       {course.category && (
@@ -89,6 +103,7 @@ function CourseCard({ course, from, showRatings }: { course: CourseSummary; from
           </a>
         </h2>
         {course.department !== '待核实' && <p className="metadata">{course.department}</p>}
+        {plans?.length ? <PlanSummary plans={plans} myPlan={myPlan} /> : null}
         <div className="card-code">
           {course.code ?? '课程代码待补充'}
           {course.id < 0 && <span className="demo-badge">演示</span>}
@@ -123,7 +138,8 @@ function CourseCard({ course, from, showRatings }: { course: CourseSummary; from
 export function Catalog({ route }: { route: CatalogRoute }) {
   const href = (patch: Partial<CatalogFilters>) => catalogHref(route, patch);
   const savedPlan = useMyPlan();
-  const { data, facets, error, retry, showRatings, ratingsLoading, ratingsError, retryRatings } = useDirectory(route, savedPlan.myPlan);
+  const { data, facets, planIndex, error, retry, showRatings, ratingsLoading, ratingsError, retryRatings } =
+    useDirectory(route, savedPlan.myPlan);
   const [view, setView] = useState<'grid' | 'list'>(() => {
     try {
       return localStorage.getItem('csu-catalog-view') === 'list' ? 'list' : 'grid';
@@ -240,7 +256,14 @@ export function Catalog({ route }: { route: CatalogRoute }) {
             <>
               <ul className={`course-list ${view === 'grid' ? 'course-grid' : 'course-rows'}`}>
                 {data.courses.map((course) => (
-                  <CourseCard key={course.id} course={course} from={catalogHref(route)} showRatings={showRatings} />
+                  <CourseCard
+                    key={course.id}
+                    course={course}
+                    from={catalogHref(route)}
+                    showRatings={showRatings}
+                    plans={planIndex?.get(course.id)}
+                    myPlan={savedPlan.myPlan}
+                  />
                 ))}
               </ul>
               <div className="catalog-bottom">

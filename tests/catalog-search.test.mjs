@@ -74,3 +74,23 @@ test('只有完整简称算作精确匹配，简称片段排在名称匹配之�
   assert.deepEqual(ids('rt'), [10, 11]);
   assert.deepEqual(ids('rcrt'), [11]);
 });
+
+test('课程所在培养方案按学院取最新主修方案，同名课程按规范化名称归组', async () => {
+  const { orderPlans, sameNameCourses, isMyPlan } = await import('../shared/course-directory.ts');
+  const directory = openDirectory({
+    version: 2, departments: ['学院'],
+    courses: [[1, '数据结构', 'A1', 0, 'major', null], [2, '数据 结构', 'A2', 0, 'major', null], [3, '数据结构设计', 'A3', 0, 'major', null]],
+    programs: [['计算机', [[2026, [1]], [2024, [1, 2]]]], ['物联网', [[2025, [1]]]], ['计算机（辅修专业）', [[2026, [1]]]]],
+    colleges: [['甲学院', [['计算机', [[2026], [2024]]], ['计算机（辅修专业）', [[2026]]]]], ['乙学院', [['物联网', [[2025]]]]]],
+  });
+  assert.deepEqual(directory.planIndex.get(1), [
+    { college: '甲学院', program: '计算机', year: 2026 },
+    { college: '乙学院', program: '物联网', year: 2025 },
+  ]);
+  assert.equal(directory.planIndex.get(2), undefined);
+  const mine = { college: '乙学院', program: '物联网' };
+  assert.deepEqual(orderPlans(directory.planIndex.get(1), mine).map((p) => p.program), ['物联网', '计算机']);
+  assert.ok(isMyPlan({ college: '乙学院', program: '物联网', year: 2025 }, { college: '', program: '物联网' }));
+  assert.ok(!isMyPlan({ college: '甲学院', program: '物联网', year: 2025 }, mine));
+  assert.deepEqual(sameNameCourses(directory, directory.courses[0]).map((c) => c.id), [2]);
+});

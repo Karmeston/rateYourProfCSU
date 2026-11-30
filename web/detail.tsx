@@ -7,6 +7,7 @@ import { ErrorState } from './ui';
 import { useData } from './use-data';
 import { CourseSupplements } from './course-supplements';
 import { useDirectoryCourse } from './directory-data';
+import { CourseRelations } from './course-relations';
 
 export function Detail({ id, from }: { id: string; from: string }) {
   const listed = useDirectoryCourse(id);
@@ -112,6 +113,7 @@ export function Detail({ id, from }: { id: string; from: string }) {
               </button>
             </div>
           )}
+          <CourseRelations id={course.id} />
           {course.category === 'elective' && <ElectiveGuidance course={course} />}
           <CourseSupplements id={String(course.id)} />
           <Reviews id={String(course.id)} name={course.name} />
