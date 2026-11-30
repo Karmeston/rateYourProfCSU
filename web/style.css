@@ -440,6 +440,9 @@ main:focus {
   background: #fff;
   box-shadow: 0 1px 3px #111e3010;
 }
+.filters-toggle {
+  display: none;
+}
 .category-filter {
   display: flex;
   flex-wrap: wrap;
@@ -1287,28 +1290,65 @@ select {
 }
 @media (max-width: 560px) {
   .header-inner {
-    padding: 1rem 1.1rem 0.65rem;
-    flex-wrap: wrap;
-    gap: 0.85rem;
+    min-height: 0;
+    padding: 0.4rem 1.1rem;
+    gap: 0.5rem;
   }
   .brand {
-    font-size: 1.25rem;
+    font-size: 1.15rem;
   }
   .brand small {
-    font-size: 0.7rem;
+    display: none;
   }
   .primary-nav {
-    width: 100%;
-    margin-left: 0;
-    justify-content: space-between;
-    border-top: 1px solid #ffffff0e;
-    padding-top: 0.55rem;
-    gap: 0.2rem;
+    margin-left: auto;
+    gap: 0.1rem;
   }
   .primary-nav a {
     min-height: 44px;
-    padding: 0.5rem 0.7rem;
-    font-size: 0.75rem;
+    padding: 0.5rem 0.6rem;
+    font-size: 0.8125rem;
+  }
+  /* Category tabs and the toggle share a row; the fields open beneath them. */
+  .catalog-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .catalog-filters .category-filter {
+    flex: 1 1 auto;
+  }
+  .filters-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 42px;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid #d4dbe2;
+    border-radius: 5px;
+    background: #fff;
+    color: #283950;
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+  }
+  .filters-toggle[aria-expanded='true'] {
+    background: #e8edf1;
+  }
+  .catalog-filter-panel {
+    flex-basis: 100%;
+  }
+  .catalog-filters:not(.filters-open) .catalog-filter-panel {
+    display: none;
+  }
+  .review-invite {
+    padding: 0.6rem 0.8rem;
+  }
+  .review-invite p {
+    flex: 1 1 8rem;
+  }
+  .review-invite span {
+    display: none;
   }
   main {
     padding: 0 1.1rem 2.5rem;
@@ -1372,6 +1412,30 @@ select {
   }
   .course-list:not(.course-grid) .course-card {
     grid-template-columns: minmax(0, 1fr) 95px;
+    padding: 0.7rem 1rem;
+  }
+  /* Without ratings the footer only repeats the card link, so rows drop it and use the full width. */
+  .course-list:not(.course-grid) .course-card:has(.card-footer.placeholder) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .course-list:not(.course-grid) .card-footer.placeholder {
+    display: none;
+  }
+  .course-list:not(.course-grid) {
+    gap: 0.6rem;
+  }
+  /* The type badge sits in the row's corner instead of taking a line of its own. */
+  .course-list:not(.course-grid) .course-card:has(.card-footer.placeholder) .card-top {
+    position: absolute;
+    top: 0.7rem;
+    right: 1rem;
+  }
+  .course-list:not(.course-grid) .card-content {
+    padding-bottom: 0;
+  }
+  .course-list:not(.course-grid) .course-card:has(.card-footer.placeholder) h2 {
+    margin-block: 0 0.2rem;
+    padding-right: 4.5rem;
   }
   .course-list:not(.course-grid) .card-footer > svg {
     display: none;
@@ -1391,14 +1455,15 @@ select {
   .catalog-page .catalog-intro {
     align-items: stretch;
     flex-direction: column;
-    padding: 1.25rem 0;
+    gap: 0.6rem;
+    padding: 0.9rem 0;
   }
   .catalog-page .catalog-intro .search {
     flex: none;
   }
   .catalog-intro h1,
   .guide-page h1 {
-    font-size: 1.6rem;
+    font-size: 1.4rem;
   }
   .catalog-bottom {
     margin-bottom: 0.5rem;

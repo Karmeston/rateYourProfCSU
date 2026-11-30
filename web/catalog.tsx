@@ -109,7 +109,7 @@ function CourseCard({
           {course.id < 0 && <span className="demo-badge">演示</span>}
         </div>
       </div>
-      <div className="card-footer">
+      <div className={`card-footer${showRatings ? '' : ' placeholder'}`}>
         {!showRatings ? (
           <span className="metadata">查看课程评价</span>
         ) : course.average === null ? (
@@ -136,7 +136,7 @@ function CourseCard({
 }
 
 // Reviews are scarce, so the open catalog points students at courses they have taken.
-function ReviewInvite({ myPlan }: { myPlan: MyPlan | null }) {
+function ReviewInvite({ myPlan, chooseCollege }: { myPlan: MyPlan | null; chooseCollege: () => void }) {
   return (
     <aside className="review-invite">
       <p>
@@ -151,11 +151,7 @@ function ReviewInvite({ myPlan }: { myPlan: MyPlan | null }) {
         <button
           type="button"
           className="secondary-button"
-          onClick={() => {
-            const select = document.getElementById('college-filter');
-            select?.scrollIntoView({ block: 'center' });
-            select?.focus();
-          }}
+          onClick={chooseCollege}
         >
           从我的专业开始
         </button>
@@ -169,11 +165,15 @@ export function Catalog({ route }: { route: CatalogRoute }) {
   const savedPlan = useMyPlan();
   const { data, facets, planIndex, error, retry, showRatings, ratingsLoading, ratingsError, retryRatings } =
     useDirectory(route, savedPlan.myPlan);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [view, setView] = useState<'grid' | 'list'>(() => {
+    // Phones default to the denser list until the student picks a layout.
+    const phone = window.matchMedia?.('(max-width: 560px)').matches ?? false;
     try {
-      return localStorage.getItem('csu-catalog-view') === 'list' ? 'list' : 'grid';
+      const saved = localStorage.getItem('csu-catalog-view');
+      return saved === 'list' || saved === 'grid' ? saved : phone ? 'list' : 'grid';
     } catch {
-      return 'grid';
+      return phone ? 'list' : 'grid';
     }
   });
   function changeView(value: 'grid' | 'list') {
@@ -199,7 +199,20 @@ export function Catalog({ route }: { route: CatalogRoute }) {
         <h1>课程广场</h1>
         <Search route={route} />
       </section>
-      {!filtered && !route.offset && <ReviewInvite myPlan={savedPlan.myPlan} />}
+      {!filtered && !route.offset && (
+        <ReviewInvite
+          myPlan={savedPlan.myPlan}
+          chooseCollege={() => {
+            setFiltersOpen(true);
+            // The panel may have been collapsed; focus once it is rendered.
+            requestAnimationFrame(() => {
+              const select = document.getElementById('college-filter');
+              select?.scrollIntoView({ block: 'center' });
+              select?.focus();
+            });
+          }}
+        />
+      )}
       <div className="catalog-layout">
         <section className="catalog-content" aria-label={title}>
           <div className="section-heading">
@@ -226,7 +239,13 @@ export function Catalog({ route }: { route: CatalogRoute }) {
               </button>
             </div>
           </div>
-          <CatalogFiltersPanel route={route} facets={facets} {...savedPlan} />
+          <CatalogFiltersPanel
+            route={route}
+            facets={facets}
+            {...savedPlan}
+            filtersOpen={filtersOpen}
+            setFiltersOpen={setFiltersOpen}
+          />
           {ratingsLoading && <p className="fine-print" role="status">正在加载评分排序…</p>}
           {ratingsError && data && (
             <p className="fine-print" role="status">
