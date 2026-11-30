@@ -68,6 +68,7 @@ export function CatalogFiltersPanel({
           <label>
             培养学院
             <select
+              id="college-filter"
               value={route.college}
               onChange={(event) => change({ college: event.target.value, program: '' })}
             >

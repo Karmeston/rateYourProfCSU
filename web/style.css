@@ -331,6 +331,27 @@ main:focus {
 .catalog-filters {
   margin-bottom: 1.2rem;
 }
+.review-invite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  margin-bottom: 1.2rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid #cfe0ef;
+  border-radius: var(--radius);
+  background: #f2f7fc;
+}
+.review-invite p {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+}
+.review-invite span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
 .saved-plan {
   display: flex;
   align-items: center;

@@ -135,6 +135,35 @@ function CourseCard({
   );
 }
 
+// Reviews are scarce, so the open catalog points students at courses they have taken.
+function ReviewInvite({ myPlan }: { myPlan: MyPlan | null }) {
+  return (
+    <aside className="review-invite">
+      <p>
+        <strong>上过的课，评一评</strong>
+        <span>匿名分享课堂体验，帮下一届同学选课。</span>
+      </p>
+      {myPlan ? (
+        <a className="secondary-button" href={catalogHref(defaultFilters, { college: myPlan.college, program: myPlan.program })}>
+          评价{myPlan.program || myPlan.college}的课程
+        </a>
+      ) : (
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => {
+            const select = document.getElementById('college-filter');
+            select?.scrollIntoView({ block: 'center' });
+            select?.focus();
+          }}
+        >
+          从我的专业开始
+        </button>
+      )}
+    </aside>
+  );
+}
+
 export function Catalog({ route }: { route: CatalogRoute }) {
   const href = (patch: Partial<CatalogFilters>) => catalogHref(route, patch);
   const savedPlan = useMyPlan();
@@ -170,6 +199,7 @@ export function Catalog({ route }: { route: CatalogRoute }) {
         <h1>课程广场</h1>
         <Search route={route} />
       </section>
+      {!filtered && !route.offset && <ReviewInvite myPlan={savedPlan.myPlan} />}
       <div className="catalog-layout">
         <section className="catalog-content" aria-label={title}>
           <div className="section-heading">

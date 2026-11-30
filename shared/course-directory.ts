@@ -166,6 +166,11 @@ export function searchDirectory(
       Number(a.department === '待核实') - Number(b.department === '待核实') ||
       searchTerms.get(a.id)!.name.length - searchTerms.get(b.id)!.name.length || a.id - b.id);
   }
+  if (sort === 'default' && !term && !members) {
+    // Lead the open catalog with entries that carry a code and a known teaching unit.
+    const incomplete = (course: DirectoryCourse) => Number(!course.code || course.department === '待核实');
+    matched.sort((a, b) => incomplete(a) - incomplete(b) || a.id - b.id);
+  }
   if (sort === 'name') matched.sort((a, b) => nameOrder.compare(a.name, b.name) || a.id - b.id);
   if (sort === 'rating') matched.sort((a, b) => average(b) - average(a) || count(b) - count(a) || a.id - b.id);
   if (sort === 'reviews') matched.sort((a, b) => count(b) - count(a) || average(b) - average(a) || a.id - b.id);

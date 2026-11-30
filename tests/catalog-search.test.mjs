@@ -23,7 +23,8 @@ test('默认搜索按完全匹配、前缀、包含、仅代码排序，相关�
   const ids = searchDirectory(directory, filters, 24, ratings).courses.map((row) => row.id);
   assert.deepEqual(ids, [6, 5, 3, 2, 1, 4]);
   assert.deepEqual(searchDirectory(directory, { ...filters, offset: 2 }, 2, ratings).courses.map((r) => r.id), ids.slice(2, 4));
-  assert.deepEqual(searchDirectory(directory, defaultFilters, 24).courses.map((r) => r.id), [1, 2, 3, 4, 5, 6]);
+  // Without a search term, entries with a code and a known teaching unit lead.
+  assert.deepEqual(searchDirectory(directory, defaultFilters, 24).courses.map((r) => r.id), [1, 2, 4, 5, 3, 6]);
   assert.equal(searchDirectory(directory, { ...filters, sort: 'reviews' }, 24, ratings).courses[0].id, 1);
 });
 
@@ -58,7 +59,7 @@ test('记住的学院专业只在同档优先，取本学院最新方案并保�
   assert.equal(find(null).courses[0].id, 5);
   assert.equal(find({ college: '乙学院', program: '专业' }).courses[0].id, 5);
   assert.equal(find({ college: '已撤销学院', program: '专业' }).total, 6);
-  assert.deepEqual(searchDirectory(directory, defaultFilters, 24, [], { college: '甲学院', program: '专业' }).courses.map((r) => r.id), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(searchDirectory(directory, defaultFilters, 24, [], { college: '甲学院', program: '专业' }).courses.map((r) => r.id), [1, 2, 4, 5, 3, 6]);
   assert.equal(searchDirectory(directory, { ...filters, sort: 'reviews' }, 24, ratings, { college: '甲学院', program: '专业' }).courses[0].id, 5);
 });
 
