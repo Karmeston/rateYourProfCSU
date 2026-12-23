@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { getPlatformProxy } from 'wrangler';
 import app from '../src/index.ts';
 import { migrate } from './helpers/database.mjs';
+import { syncCourseRatingStatements } from '../src/course-ratings.ts';
 import { catalogHref, parseRoute } from '../web/routing.ts';
 import { readDraft } from '../web/review-draft.ts';
 
@@ -49,6 +50,7 @@ test('课程发现与评价筛选（独立临时 D1）', async (t) => {
     )
       .bind(id, course, rating, '测试课堂体验', status, date)
       .run();
+  await DB.batch([1, 2, 3, 4].flatMap((courseId) => syncCourseRatingStatements(DB, courseId)));
   const request = (path) => app.request(path, {}, platform.env);
   const get = async (path) => {
     const response = await request(path);
@@ -274,8 +276,14 @@ test('评价草稿恢复同一提交 ID，拒绝损坏或超出服务端限制�
   const draft = { id: randomUUID(), rating: 4, body: '未提交的课堂体验' };
   assert.deepEqual(readDraft(JSON.stringify(draft)), draft);
   assert.deepEqual(readDraft(JSON.stringify({ ...draft, unrelated: '不应提交的额外字段' })), draft);
+  const rich = { ...draft, grading: 5, difficulty: 3, workload: 2, recommended: true };
+  assert.deepEqual(readDraft(JSON.stringify(rich)), rich);
   assert.equal(readDraft('broken'), null);
   assert.equal(readDraft(JSON.stringify({ ...draft, rating: 6 })), null);
+  assert.equal(readDraft(JSON.stringify({ ...draft, grading: 0 })), null);
+  assert.equal(readDraft(JSON.stringify({ ...draft, difficulty: 6 })), null);
+  assert.equal(readDraft(JSON.stringify({ ...draft, workload: 2.5 })), null);
+  assert.equal(readDraft(JSON.stringify({ ...draft, recommended: 1 })), null);
   assert.equal(readDraft(JSON.stringify({ ...draft, body: 'a'.repeat(2001) })), null);
   assert.equal(readDraft(JSON.stringify({ ...draft, id: 'invalid' })), null);
 });

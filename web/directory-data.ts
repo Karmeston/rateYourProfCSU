@@ -17,6 +17,15 @@ import { useData } from './use-data';
 
 // Development can use a small or empty local D1 without pointing at production course IDs.
 export const staticDirectoryEnabled = import.meta.env.MODE !== 'local-d1';
+let ratingsStale = false;
+export function invalidateCourseRatings() {
+  ratingsStale = true;
+}
+function nextRatingsCache(): RequestCache {
+  if (!ratingsStale) return 'default';
+  ratingsStale = false;
+  return 'no-store';
+}
 
 function localCatalogUrl(route: CatalogRoute, plans: CourseCatalog['facets']['programs'] | undefined) {
   if (route.program && !plans) return null;
@@ -45,8 +54,9 @@ export function useDirectory(route: CatalogRoute, myPlan: MyPlan | null = null) 
   );
   const localPlansError = route.program ? localFacets.error : undefined;
   const ranked = route.sort === 'rating' || route.sort === 'reviews';
+  const [ratingsCache] = useState<RequestCache>(nextRatingsCache);
   const ratings = useData<{ ratings: CourseRating[] }>(
-    staticDirectoryEnabled && ranked ? '/api/courses/ratings' : null, 'default',
+    staticDirectoryEnabled ? '/api/courses/ratings' : null, ratingsCache,
   );
   const directory = useMemo(() => {
     if (!snapshot.data) return null;
@@ -71,7 +81,7 @@ export function useDirectory(route: CatalogRoute, myPlan: MyPlan | null = null) 
     retry: staticDirectoryEnabled ? snapshot.retry : localPlansError ? localFacets.retry : local.retry,
     showRatings: !staticDirectoryEnabled || !!ratings.data,
     ratingsLoading: staticDirectoryEnabled && ranked && !ratings.data && !ratings.error,
-    ratingsError: ratings.error,
+    ratingsError: ranked ? ratings.error : undefined,
     retryRatings: ratings.retry,
   };
 }

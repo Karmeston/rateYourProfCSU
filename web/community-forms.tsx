@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { reportReasons, termLabel, type ReviewContext } from '../shared/community';
+import {
+  reportReasons,
+  reviewDimensionScales,
+  termLabel,
+  type ReviewContext,
+  type ReviewDimensions,
+  type ReviewScaleKey,
+} from '../shared/community';
 import { send } from './visitor';
 import { Icon } from './icons';
 
@@ -99,6 +106,94 @@ export function ContextLine({ term, teacherName }: Partial<ReviewContext>) {
       · 同学自述
     </p>
   ) : null;
+}
+
+export function DimensionFields({
+  value,
+  change,
+  disabled = false,
+}: {
+  value: Partial<ReviewDimensions>;
+  change: (patch: Partial<ReviewDimensions>) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="dimension-fields">
+      {(Object.keys(reviewDimensionScales) as ReviewScaleKey[]).map((key) => {
+        const { label, low, high } = reviewDimensionScales[key];
+        const current = value[key] ?? null;
+        return (
+          <div className="dimension-row" key={key}>
+            <span className="dimension-label">
+              {label}
+              <small>
+                1 {low} — 5 {high}
+              </small>
+            </span>
+            <div className="dimension-options" role="group" aria-label={`${label}（1 ${low} 到 5 ${high}，再次点击可取消）`}>
+              {[1, 2, 3, 4, 5].map((score) => (
+                <button
+                  key={score}
+                  type="button"
+                  disabled={disabled}
+                  aria-pressed={current === score}
+                  onClick={() => change({ [key]: current === score ? null : score })}
+                >
+                  {score}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      <div className="dimension-row">
+        <span className="dimension-label">是否推荐</span>
+        <div className="dimension-options" role="group" aria-label="是否推荐（再次点击可取消）">
+          {(
+            [
+              [true, '推荐'],
+              [false, '不太推荐'],
+            ] as const
+          ).map(([option, text]) => (
+            <button
+              key={text}
+              type="button"
+              disabled={disabled}
+              aria-pressed={value.recommended === option}
+              onClick={() =>
+                change({ recommended: value.recommended === option ? null : option })
+              }
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function DimensionsLine({
+  grading,
+  difficulty,
+  workload,
+  recommended,
+}: Partial<ReviewDimensions>) {
+  const tags = [
+    grading != null && `给分 ${grading}/5`,
+    difficulty != null && `难度 ${difficulty}/5`,
+    workload != null && `作业量 ${workload}/5`,
+    recommended === true && '推荐这门课',
+    recommended === false && '不太推荐',
+  ].filter((item): item is string => Boolean(item));
+  if (!tags.length) return null;
+  return (
+    <ul className="dimension-tags" aria-label="分项评分">
+      {tags.map((tag) => (
+        <li key={tag}>{tag}</li>
+      ))}
+    </ul>
+  );
 }
 
 export function ReportButton({ endpoint }: { endpoint: string }) {

@@ -12,6 +12,24 @@ export const reportReasons = {
   other: '其他问题',
 } as const;
 export type ReviewContext = { term: string | null; teacherName: string | null };
+export type ReviewDimensions = {
+  grading: number | null;
+  difficulty: number | null;
+  workload: number | null;
+  recommended: boolean | null;
+};
+export type ReviewDimensionSummary = {
+  grading: { average: number | null; count: number };
+  difficulty: { average: number | null; count: number };
+  workload: { average: number | null; count: number };
+  recommended: { rate: number | null; yes: number; count: number };
+};
+export const reviewDimensionScales = {
+  grading: { label: '给分', low: '偏严', high: '友好' },
+  difficulty: { label: '难度', low: '轻松', high: '较难' },
+  workload: { label: '作业量', low: '较少', high: '较多' },
+} as const;
+export type ReviewScaleKey = keyof typeof reviewDimensionScales;
 export type SupplementContent = ReviewContext & {
   kind: keyof typeof supplementKinds;
   body: string;
@@ -35,14 +53,15 @@ export type SupplementPage = {
   hasMore: boolean;
   hasMoreMine: boolean;
 };
-export type OwnReview = ReviewContext & {
-  id: string;
-  rating: number;
-  body: string;
-  status: 'published' | 'pending' | 'rejected';
-  revision: number;
-  withdrawn_at: string | null;
-};
+export type OwnReview = ReviewContext &
+  ReviewDimensions & {
+    id: string;
+    rating: number;
+    body: string;
+    status: 'published' | 'pending' | 'rejected';
+    revision: number;
+    withdrawn_at: string | null;
+  };
 export function termLabel(term: string) {
   const year = Number(term.slice(0, 4));
   return `${year}—${year + 1}学年${term.endsWith('1') ? '第一' : '第二'}学期`;
@@ -58,4 +77,13 @@ export function validTeacher(value: unknown) {
       value.length <= 80 &&
       !value.includes('\0'))
   );
+}
+export function validDimensionScore(value: unknown) {
+  return (
+    value === null ||
+    (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5)
+  );
+}
+export function validRecommended(value: unknown) {
+  return value === null || typeof value === 'boolean';
 }

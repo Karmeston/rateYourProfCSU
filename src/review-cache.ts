@@ -2,6 +2,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { deletePublicCache, readPublicCache } from './public-cache.ts';
 import { readVisitor, type AppEnv } from './visitor.ts';
 import { isResourceId } from './validation.ts';
+import { courseRatingsCacheUrl } from './course-ratings.ts';
 
 export type ReviewQuery = {
   id: number;
@@ -64,5 +65,6 @@ export const serveCachedReviews: MiddlewareHandler<AppEnv> = async (c, next) => 
   const keys = (['latest', 'helpful'] as const).flatMap((sort) =>
     [null, 1, 2, 3, 4, 5].map((rating) => reviewCacheKey(c, match[1], { id, offset: 0, sort, rating })),
   );
+  if (match[1] === 'courses') keys.push(courseRatingsCacheUrl(c.req.url));
   await Promise.all(keys.map(deletePublicCache));
 };

@@ -3,13 +3,20 @@ import { Icon } from './icons';
 import { ReviewInteractions } from './review-interactions';
 import { EmptyState, ErrorState } from './ui';
 import { useData } from './use-data';
-import { ContextLine } from './community-forms';
-import type { OwnReview } from '../shared/community';
+import { ContextLine, DimensionsLine } from './community-forms';
+import {
+  reviewDimensionScales,
+  type OwnReview,
+  type ReviewDimensionSummary,
+  type ReviewDimensions,
+  type ReviewScaleKey,
+} from '../shared/community';
 import { ReviewForm } from './review-form';
 import { OwnReviewActions } from './own-review-actions';
 import { Stars } from './stars';
+import { invalidateCourseRatings } from './directory-data';
 
-type Review = {
+type Review = ReviewDimensions & {
   id: string;
   rating: number;
   body: string;
@@ -29,6 +36,7 @@ type ReviewPage = {
     average: number | null;
     count: number;
     distribution: { rating: number; count: number }[];
+    dimensions?: ReviewDimensionSummary;
   };
   total: number;
   offset: number;
@@ -36,6 +44,45 @@ type ReviewPage = {
   hasMore: boolean;
   myReview: OwnReview | null;
 };
+
+function DimensionSummary({ dimensions }: { dimensions?: ReviewDimensionSummary }) {
+  if (!dimensions) return null;
+  const scales = (Object.keys(reviewDimensionScales) as ReviewScaleKey[])
+    .map((key) => ({ key, ...reviewDimensionScales[key], ...dimensions[key] }))
+    .filter((item) => item.count > 0 && item.average !== null);
+  const rec = dimensions.recommended;
+  const maxCount = Math.max(rec.count, ...scales.map((item) => item.count), 0);
+  if (!maxCount) return null;
+  return (
+    <div className="dimension-summary" aria-label="分项评分统计">
+      <dl>
+        {scales.map((item) => (
+          <div key={item.key}>
+            <dt>{item.label}</dt>
+            <dd>
+              <strong>{item.average!.toFixed(1)}</strong>
+              <small>
+                / 5 · {item.count}人（1{item.low}–5{item.high}）
+              </small>
+            </dd>
+          </div>
+        ))}
+        {rec.count > 0 && rec.rate !== null && (
+          <div>
+            <dt>推荐比例</dt>
+            <dd>
+              <strong>{Math.round(rec.rate * 100)}%</strong>
+              <small>
+                （{rec.yes}/{rec.count}人推荐）
+              </small>
+            </dd>
+          </div>
+        )}
+      </dl>
+      {maxCount < 3 && <p className="fine-print">分项维度样本较少，仅供参考。</p>}
+    </div>
+  );
+}
 
 export function Reviews({
   id,
@@ -87,7 +134,10 @@ export function Reviews({
             <OwnReviewActions
               endpoint={endpoint}
               review={data.myReview}
-              changed={retry}
+              changed={() => {
+                invalidateCourseRatings();
+                retry();
+              }}
               edit={() => {
                 setEditing(data.myReview);
                 setWriting(true);
@@ -130,6 +180,7 @@ export function Reviews({
               <p className="fine-print">点击星级查看对应评价</p>
             </div>
           </div>
+          <DimensionSummary dimensions={data.summary.dimensions} />
           <div className="review-list-heading">
             <h3>
               {rating ? `${rating} 星评价` : '全部评价'}
@@ -175,6 +226,7 @@ export function Reviews({
                     </time>
                   </div>
                   <Stars rating={row.rating} />
+                  <DimensionsLine {...row} />
                   <ContextLine {...row} />
                   <p className="review-body">{row.body}</p>
                   {row.updated_at && (
@@ -237,6 +289,7 @@ export function Reviews({
           name={name}
           own={editing}
           published={() => {
+            invalidateCourseRatings();
             setOffset(0);
             setRating(null);
             setSort('latest');

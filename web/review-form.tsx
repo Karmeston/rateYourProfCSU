@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
 import { readDraft, type ReviewDraft } from './review-draft';
 import { send } from './visitor';
-import { ContextFields } from './community-forms';
+import { ContextFields, DimensionFields } from './community-forms';
 import type { OwnReview } from '../shared/community';
 
 const ratingLabels = ['不推荐', '不太推荐', '一般', '推荐', '非常推荐'];
@@ -21,34 +21,25 @@ export function ReviewForm({
   own: OwnReview | null;
 }) {
   const storageKey = `csu-review-draft:${endpoint}${own ? `:${own.id}:${own.revision}` : ''}`;
+  const initialFromOwn = (review: OwnReview): ReviewDraft => ({
+    id: review.id,
+    rating: review.rating,
+    body: review.body,
+    term: review.term,
+    teacherName: review.teacherName,
+    grading: review.grading,
+    difficulty: review.difficulty,
+    workload: review.workload,
+    recommended: review.recommended,
+  });
   const [draft, setDraft] = useState<ReviewDraft>(() => {
     try {
       return (
         readDraft(sessionStorage.getItem(storageKey)) ??
-        (own
-          ? {
-              id: own.id,
-              rating: own.rating,
-              body: own.body,
-              term: own.term,
-              teacherName: own.teacherName,
-            }
-          : {
-              id: crypto.randomUUID(),
-              rating: 0,
-              body: '',
-            })
+        (own ? initialFromOwn(own) : { id: crypto.randomUUID(), rating: 0, body: '' })
       );
     } catch {
-      return own
-        ? {
-            id: own.id,
-            rating: own.rating,
-            body: own.body,
-            term: own.term,
-            teacherName: own.teacherName,
-          }
-        : { id: crypto.randomUUID(), rating: 0, body: '' };
+      return own ? initialFromOwn(own) : { id: crypto.randomUUID(), rating: 0, body: '' };
     }
   });
   const dialog = useRef<HTMLDialogElement>(null);
@@ -62,15 +53,25 @@ export function ReviewForm({
     dialog.current?.showModal();
     return () => controller.current?.abort();
   }, []);
+  const hasOptional = !!(
+    draft.term ||
+    draft.teacherName ||
+    draft.grading != null ||
+    draft.difficulty != null ||
+    draft.workload != null ||
+    draft.recommended != null
+  );
+  const [optionalOpen, setOptionalOpen] = useState(hasOptional);
   useEffect(() => {
     try {
-      if (submitted || (!draft.rating && !draft.body)) sessionStorage.removeItem(storageKey);
+      if (submitted || (!draft.rating && !draft.body && !hasOptional))
+        sessionStorage.removeItem(storageKey);
       else sessionStorage.setItem(storageKey, JSON.stringify(draft));
       setSaved(true);
     } catch {
       setSaved(false);
     }
-  }, [draft, storageKey, submitted]);
+  }, [draft, hasOptional, storageKey, submitted]);
   function update(patch: Partial<Omit<ReviewDraft, 'id'>>) {
     // Preserve this ID on retries and reopening the draft; changing content starts a new submission.
     setDraft((current) => ({ ...current, ...patch, id: own?.id ?? crypto.randomUUID() }));
@@ -199,8 +200,13 @@ export function ReviewForm({
             <span>{draft.body.length} / 2000</span>
           </div>
           <p className="fine-print">匿名发布，请分享具体经历，并避免填写个人联系方式。</p>
-          <details className="review-context">
-            <summary>补充选课背景（选填）</summary>
+          <details
+            className="review-context"
+            open={optionalOpen}
+            onToggle={(event) => setOptionalOpen(event.currentTarget.open)}
+          >
+            <summary>补充评分维度与选课背景（选填）</summary>
+            <DimensionFields value={draft} change={update} disabled={sending} />
             <ContextFields value={draft} change={update} disabled={sending} />
           </details>
           {error && (

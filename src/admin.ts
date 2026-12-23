@@ -7,6 +7,8 @@ import { isUuid } from './validation.ts';
 import { contentItem, contentPage, isModerationKind, statusesFor } from './admin-content.ts';
 import { overview } from './admin-overview.ts';
 import { moderate, ModerationError } from './moderation.ts';
+import { deletePublicCache } from './public-cache.ts';
+import { courseRatingsCacheUrl } from './course-ratings.ts';
 
 const admin = new Hono<AppEnv>();
 admin.use('*', async (c, next) => {
@@ -102,17 +104,17 @@ admin.post('/moderate', async (c) => {
   )
     return c.json({ error: '请填写有效的操作、版本和处理理由' }, 400);
   try {
-    return c.json(
-      await moderate(c.env.DB, {
-        kind: data.kind,
-        id: data.id,
-        action: data.action,
-        revision: data.revision as number,
-        reason: data.reason as string,
-        requestId: data.requestId,
-        actor: 'admin',
-      }),
-    );
+    const moderated = await moderate(c.env.DB, {
+      kind: data.kind,
+      id: data.id,
+      action: data.action,
+      revision: data.revision as number,
+      reason: data.reason as string,
+      requestId: data.requestId,
+      actor: 'admin',
+    });
+    if (data.kind === 'course_review') await deletePublicCache(courseRatingsCacheUrl(c.req.url));
+    return c.json(moderated);
   } catch (error) {
     if (error instanceof ModerationError && error.code === 'conflict')
       return c.json({ error: '内容或操作已发生变化，请刷新核对后处理' }, 409);

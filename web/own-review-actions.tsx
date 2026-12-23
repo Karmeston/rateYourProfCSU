@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { send } from './visitor';
-import { ContextLine } from './community-forms';
+import { ContextLine, DimensionsLine } from './community-forms';
 import type { OwnReview } from '../shared/community';
 
 export function OwnReviewActions({
@@ -48,6 +48,7 @@ export function OwnReviewActions({
       </span>
       {(review.withdrawn_at || review.status !== 'published') && (
         <>
+          <DimensionsLine {...review} />
           <ContextLine {...review} />
           <p className="review-body">{review.body}</p>
         </>

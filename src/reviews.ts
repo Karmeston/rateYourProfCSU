@@ -4,15 +4,82 @@ import interactions from './review-interactions.ts';
 import { checkWriteRequest, readVisitor, limitWrite, type AppEnv } from './visitor.ts';
 import { reviewTargets } from './review-targets.ts';
 import { isResourceId, isUuid } from './validation.ts';
-import { contextInput, objectInput, textInput } from './community-input.ts';
-import type { OwnReview } from '../shared/community.ts';
+import { contextInput, dimensionsInput, objectInput, textInput } from './community-input.ts';
+import type { OwnReview, ReviewDimensionSummary } from '../shared/community.ts';
 import { writePublicCache } from './public-cache.ts';
 import { parseReviewQuery, reviewCacheKey, reviewCacheSeconds } from './review-cache.ts';
+import { syncCourseRatingStatements } from './course-ratings.ts';
 
 const reviews = new Hono<AppEnv>();
 const pageSize = 20;
-type Review = { id: string; rating: number; body: string; created_at: string };
-type RatingCount = { rating: number; count: number };
+const reviewWriteFields = [
+  'rating',
+  'body',
+  'term',
+  'teacherName',
+  'grading',
+  'difficulty',
+  'workload',
+  'recommended',
+];
+type ReviewRow = {
+  id: string;
+  rating: number;
+  body: string;
+  created_at: string;
+  grading: number | null;
+  difficulty: number | null;
+  workload: number | null;
+  recommended: number | null;
+};
+type OwnReviewRow = Omit<OwnReview, 'recommended'> & { recommended: number | null };
+type RatingCount = {
+  rating: number;
+  count: number;
+  gradingSum: number | null;
+  gradingCount: number;
+  difficultySum: number | null;
+  difficultyCount: number;
+  workloadSum: number | null;
+  workloadCount: number;
+  recommendedYes: number | null;
+  recommendedCount: number;
+};
+const toDbRecommended = (value: boolean | null) => (value === null ? null : value ? 1 : 0);
+const fromDbRecommended = (value: number | null) => (value === null ? null : value === 1);
+function summarizeDimensions(rows: RatingCount[]): ReviewDimensionSummary {
+  let gradingSum = 0,
+    gradingCount = 0,
+    difficultySum = 0,
+    difficultyCount = 0,
+    workloadSum = 0,
+    workloadCount = 0,
+    recommendedYes = 0,
+    recommendedCount = 0;
+  for (const row of rows) {
+    gradingSum += row.gradingSum ?? 0;
+    gradingCount += row.gradingCount;
+    difficultySum += row.difficultySum ?? 0;
+    difficultyCount += row.difficultyCount;
+    workloadSum += row.workloadSum ?? 0;
+    workloadCount += row.workloadCount;
+    recommendedYes += row.recommendedYes ?? 0;
+    recommendedCount += row.recommendedCount;
+  }
+  return {
+    grading: { average: gradingCount ? gradingSum / gradingCount : null, count: gradingCount },
+    difficulty: {
+      average: difficultyCount ? difficultySum / difficultyCount : null,
+      count: difficultyCount,
+    },
+    workload: { average: workloadCount ? workloadSum / workloadCount : null, count: workloadCount },
+    recommended: {
+      rate: recommendedCount ? recommendedYes / recommendedCount : null,
+      yes: recommendedYes,
+      count: recommendedCount,
+    },
+  };
+}
 
 reviews.use('*', async (c, next) => {
   c.header('Cache-Control', 'no-store');
@@ -38,7 +105,13 @@ for (const { kind, reviews: table, foreignKey, votes, replies } of reviewTargets
     const [target, counts, entries, own] = await c.env.DB.batch([
       c.env.DB.prepare(`SELECT id FROM ${kind} WHERE id = ?${visibility}`).bind(id),
       c.env.DB.prepare(
-        `SELECT rating, count(*) AS count FROM ${table} WHERE ${foreignKey} = ? AND status = 'published'
+        `SELECT rating, count(*) AS count,
+          sum(grading) AS gradingSum, count(grading) AS gradingCount,
+          sum(difficulty) AS difficultySum, count(difficulty) AS difficultyCount,
+          sum(workload) AS workloadSum, count(workload) AS workloadCount,
+          sum(CASE WHEN recommended = 1 THEN 1 ELSE 0 END) AS recommendedYes,
+          count(recommended) AS recommendedCount
+          FROM ${table} WHERE ${foreignKey} = ? AND status = 'published'
           AND withdrawn_at IS NULL AND EXISTS (SELECT 1 FROM ${kind} WHERE id=?${visibility}) GROUP BY rating`,
       ).bind(id, id),
       c.env.DB.prepare(
@@ -54,6 +127,7 @@ for (const { kind, reviews: table, foreignKey, votes, replies } of reviewTargets
           SELECT page.id, ${helpful ? 'page.voteCounts' : voteCounts('page.id')} AS voteCounts FROM page
         )
         SELECT r.id, r.rating, r.body, r.created_at, r.updated_at, r.term, r.teacher_name AS teacherName,
+        r.grading, r.difficulty, r.workload, r.recommended,
         coalesce(r.visitor_id=?,0) AS isMine,
         json_extract(counted.voteCounts, '$[0]') AS likes,
         json_extract(counted.voteCounts, '$[1]') AS dislikes,
@@ -71,7 +145,8 @@ for (const { kind, reviews: table, foreignKey, votes, replies } of reviewTargets
         visitorId ?? '',
       ),
       ...(visitorId ? [c.env.DB.prepare(
-        `SELECT id,rating,body,status,revision,withdrawn_at,term,teacher_name AS teacherName
+        `SELECT id,rating,body,status,revision,withdrawn_at,term,teacher_name AS teacherName,
+        grading,difficulty,workload,recommended
         FROM ${table} WHERE ${foreignKey}=? AND visitor_id=?`,
       ).bind(id, visitorId)] : []),
     ]);
@@ -83,10 +158,19 @@ for (const { kind, reviews: table, foreignKey, votes, replies } of reviewTargets
       rating,
       count: histogram.find((row) => row.rating === rating)?.count ?? 0,
     }));
+    const ownRow = own?.results[0] as OwnReviewRow | undefined;
     const page = {
-      reviews: (entries.results as Review[]).slice(0, pageSize),
-      myReview: own?.results[0] ?? null,
-      summary: { count, average: count ? total / count : null, distribution },
+      reviews: (entries.results as ReviewRow[]).slice(0, pageSize).map((row) => ({
+        ...row,
+        recommended: fromDbRecommended(row.recommended),
+      })),
+      myReview: ownRow ? { ...ownRow, recommended: fromDbRecommended(ownRow.recommended) } : null,
+      summary: {
+        count,
+        average: count ? total / count : null,
+        distribution,
+        dimensions: summarizeDimensions(histogram),
+      },
       total: rating ? distribution.find((row) => row.rating === Number(rating))!.count : count,
       limit: pageSize,
       offset,
@@ -111,9 +195,7 @@ for (const { kind, reviews: table, foreignKey, votes, replies } of reviewTargets
       return c.json({ error: '评价格式不正确' }, 400);
     const data = value as Record<string, unknown>;
     if (
-      Object.keys(data).some(
-        (key) => !['id', 'rating', 'body', 'term', 'teacherName'].includes(key),
-      ) ||
+      Object.keys(data).some((key) => !['id', ...reviewWriteFields].includes(key)) ||
       !isUuid(data.id) ||
       typeof data.rating !== 'number' ||
       !Number.isInteger(data.rating) ||
@@ -128,6 +210,8 @@ for (const { kind, reviews: table, foreignKey, votes, replies } of reviewTargets
     }
     const context = contextInput(data);
     if (!context) return c.json({ error: '学期或任课教师格式不正确' }, 400);
+    const dimensions = dimensionsInput(data);
+    if (!dimensions) return c.json({ error: '评分维度格式不正确' }, 400);
     const id = Number(rawId);
     const body = data.body.trim();
     const target = await c.env.DB.prepare(`SELECT id FROM ${kind} WHERE id = ?${visibility}`)
@@ -136,15 +220,30 @@ for (const { kind, reviews: table, foreignKey, votes, replies } of reviewTargets
     if (!target) return c.json({ error: '评价对象不存在' }, 404);
     const limited = await limitWrite(c, 'publish');
     if (limited) return limited;
+    const dbRecommended = toDbRecommended(dimensions.recommended);
     // Both the request ID and visitor/target unique index make concurrent retries safe.
-    await c.env.DB.prepare(
-      `INSERT INTO ${table} (id, ${foreignKey}, rating, body, visitor_id, term, teacher_name, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'published') ON CONFLICT DO NOTHING`,
-    )
-      .bind(data.id, id, data.rating, body, c.get('visitorId')!, context.term, context.teacherName)
-      .run();
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `INSERT INTO ${table} (id, ${foreignKey}, rating, body, visitor_id, term, teacher_name, grading, difficulty, workload, recommended, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published') ON CONFLICT DO NOTHING`,
+      ).bind(
+        data.id,
+        id,
+        data.rating,
+        body,
+        c.get('visitorId')!,
+        context.term,
+        context.teacherName,
+        dimensions.grading,
+        dimensions.difficulty,
+        dimensions.workload,
+        dbRecommended,
+      ),
+      ...(kind === 'courses' ? syncCourseRatingStatements(c.env.DB, id) : []),
+    ]);
     const stored = await c.env.DB.prepare(
-      `SELECT ${foreignKey} AS target_id, rating, body, visitor_id, term, teacher_name FROM ${table} WHERE id = ?`,
+      `SELECT ${foreignKey} AS target_id, rating, body, visitor_id, term, teacher_name,
+        grading, difficulty, workload, recommended FROM ${table} WHERE id = ?`,
     )
       .bind(data.id)
       .first<{
@@ -154,6 +253,10 @@ for (const { kind, reviews: table, foreignKey, votes, replies } of reviewTargets
         visitor_id: string;
         term: string | null;
         teacher_name: string | null;
+        grading: number | null;
+        difficulty: number | null;
+        workload: number | null;
+        recommended: number | null;
       }>();
     if (!stored)
       return c.json(
@@ -166,7 +269,11 @@ for (const { kind, reviews: table, foreignKey, votes, replies } of reviewTargets
       stored.rating !== data.rating ||
       stored.body !== body ||
       stored.term !== context.term ||
-      stored.teacher_name !== context.teacherName
+      stored.teacher_name !== context.teacherName ||
+      stored.grading !== dimensions.grading ||
+      stored.difficulty !== dimensions.difficulty ||
+      stored.workload !== dimensions.workload ||
+      stored.recommended !== dbRecommended
     )
       return c.json({ error: '提交编号冲突，请刷新后查看自己的评价。' }, 409);
     return c.json({ received: true }, 202);
@@ -186,20 +293,17 @@ for (const { kind, reviews: table, foreignKey, votes, replies } of reviewTargets
       if ('error' in input) return c.json({ error: input.error }, input.status);
       const data = objectInput(input.value);
       const context = data && contextInput(data);
+      const dimensions = data && dimensionsInput(data);
       if (
         !data ||
         !Number.isSafeInteger(data.revision) ||
         (data.revision as number) < 0 ||
         Object.keys(data).some(
-          (key) =>
-            !(
-              method === 'DELETE'
-                ? ['revision']
-                : ['revision', 'rating', 'body', 'term', 'teacherName']
-            ).includes(key),
+          (key) => !(method === 'DELETE' ? ['revision'] : ['revision', ...reviewWriteFields]).includes(key),
         ) ||
         (method === 'PUT' &&
           (!context ||
+            !dimensions ||
             !Number.isInteger(data.rating) ||
             (data.rating as number) < 1 ||
             (data.rating as number) > 5 ||
@@ -213,18 +317,27 @@ for (const { kind, reviews: table, foreignKey, votes, replies } of reviewTargets
         .bind(id)
         .first();
       if (!target) return c.json({ error: '评价对象不存在' }, 404);
-      const current = await c.env.DB.prepare(
-        `SELECT id,rating,body,status,revision,withdrawn_at,term,teacher_name AS teacherName
+      const currentRow = await c.env.DB.prepare(
+        `SELECT id,rating,body,status,revision,withdrawn_at,term,teacher_name AS teacherName,
+        grading,difficulty,workload,recommended
         FROM ${table} WHERE id=? AND ${foreignKey}=? AND visitor_id=?`,
       )
         .bind(c.req.param('reviewId'), id, c.get('visitorId')!)
-        .first<OwnReview>();
-      if (!current) return c.json({ error: '无法操作此评价' }, 404);
+        .first<OwnReviewRow>();
+      if (!currentRow) return c.json({ error: '无法操作此评价' }, 404);
+      const current: OwnReview = {
+        ...currentRow,
+        recommended: fromDbRecommended(currentRow.recommended),
+      };
       const sameContent =
         current.rating === data.rating &&
         current.body === (typeof data.body === 'string' ? data.body.trim() : '') &&
         current.term === context?.term &&
-        current.teacherName === context?.teacherName;
+        current.teacherName === context?.teacherName &&
+        current.grading === dimensions?.grading &&
+        current.difficulty === dimensions?.difficulty &&
+        current.workload === dimensions?.workload &&
+        current.recommended === dimensions?.recommended;
       if (current.revision !== data.revision) {
         if (
           current.revision === Number(data.revision) + 1 &&
@@ -233,29 +346,34 @@ for (const { kind, reviews: table, foreignKey, votes, replies } of reviewTargets
           return c.json({ received: true, revision: current.revision, status: current.status });
         return c.json({ error: '评价已发生变化，请刷新后再操作。' }, 409);
       }
-      const result =
+      const mutation =
         method === 'DELETE'
-          ? await c.env.DB.prepare(
+          ? c.env.DB.prepare(
               `UPDATE ${table} SET withdrawn_at=coalesce(withdrawn_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),
           revision=revision+1 WHERE id=? AND visitor_id=? AND revision=?`,
-            )
-              .bind(current.id, c.get('visitorId')!, data.revision)
-              .run()
-          : await c.env.DB.prepare(
-              `UPDATE ${table} SET rating=?,body=?,term=?,teacher_name=?,withdrawn_at=NULL,
+            ).bind(current.id, c.get('visitorId')!, data.revision)
+          : c.env.DB.prepare(
+              `UPDATE ${table} SET rating=?,body=?,term=?,teacher_name=?,
+          grading=?,difficulty=?,workload=?,recommended=?,withdrawn_at=NULL,
           status=CASE WHEN status='rejected' THEN 'pending' ELSE status END,
           updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),revision=revision+1 WHERE id=? AND visitor_id=? AND revision=?`,
-            )
-              .bind(
-                data.rating,
-                (data.body as string).trim(),
-                context!.term,
-                context!.teacherName,
-                current.id,
-                c.get('visitorId')!,
-                data.revision,
-              )
-              .run();
+            ).bind(
+              data.rating,
+              (data.body as string).trim(),
+              context!.term,
+              context!.teacherName,
+              dimensions!.grading,
+              dimensions!.difficulty,
+              dimensions!.workload,
+              toDbRecommended(dimensions!.recommended),
+              current.id,
+              c.get('visitorId')!,
+              data.revision,
+            );
+      const [result] = await c.env.DB.batch([
+        mutation,
+        ...(kind === 'courses' ? syncCourseRatingStatements(c.env.DB, id) : []),
+      ]);
       if (!result.meta.changes) return c.json({ error: '评价已发生变化，请刷新后再操作。' }, 409);
       return c.json({
         received: true,

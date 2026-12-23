@@ -63,7 +63,7 @@ check依次执行类型检查、完整测试和构建；也可单独运行`typec
 node scripts/prepare-public-directory.mjs --snapshot tmp/已核验的数据库导出.sql
 ```
 
-提交生成的 `data/course-data/public-directory.json`；原始数据库导出放在 Git 忽略的 `tmp/`。静态目录只含可见的课程和方案关系，不含评价、原始资料或个人信息。`npm run dev` 默认读取本地 D1 数据，以匹配本地课程 ID。线上默认列表不读取评分；选评分排序时读取短缓存的公开汇总。非公选课详情直接使用静态目录信息；未带访客 Cookie 的评价分页使用60秒边缘缓存，本人视图和提交后实时读取。
+提交生成的 `data/course-data/public-directory.json`；原始数据库导出放在 Git 忽略的 `tmp/`。静态目录只含可见的课程和方案关系，不含评价、原始资料或个人信息。`npm run dev` 默认读取本地 D1 数据，以匹配本地课程 ID。线上课程广场通过 `/api/courses/ratings`（读取轻量评分汇总表 `course_rating_summaries`，浏览器缓存 60 秒）展示已有评分，评价写入或审核时同步原子更新汇总表；非公选课详情直接使用静态目录信息；未带访客 Cookie 的评价分页使用 60 秒边缘缓存，本人视图和提交后实时读取。
 
 静态课程广场的默认搜索按精确名称/代码、名称前缀、名称包含、代码包含排序，兼容全半角、空白和大小写；无搜索时有代码和开课单位的课程在前。点击“设为我的专业”后在本机记住，同档搜索结果优先显示该专业最新方案中的课程，记忆可清除，筛选下拉框不会改动它。卡片和详情页显示课程所在的培养方案，详情页列出同名课程。手机上筛选收进“筛选与排序”按钮，默认列表视图。实现与验收进度见[前端改进清单](docs/frontend-improvement-plan-20261126.md)。
 
@@ -97,7 +97,7 @@ GitHub Actions的`Project checks`在推送和Pull Request时运行同一检查�
 
 `GET /api/teachers/:id/reviews` 与 `GET /api/courses/:id/reviews` 返回 reviews、summary、total、offset、limit、sort、rating、hasMore。接受 offset（0–100000，默认0）、rating（1–5，可省略）与 sort（latest/helpful，默认 latest），每页20条。latest 按 created_at、id 降序；helpful 按赞同数降序、不赞同数升序，再按时间和 ID 降序。total 为匹配星级的评价数量。summary 始终包含所有已公开评价的 count、average 和五星分布，不随筛选或分页变化。没有公开评价时 average 为 null。
 
-相同路径支持 POST JSON：`{ "id": "客户端生成的 UUID v4", "rating": 5, "body": "评论正文" }`，可选`term`（例如`2025-1`）与`teacherName`。新评价关联服务端验证的匿名访客；同访客同对象不能通过换UUID或学期重复评分。列表增加`myReview`及自述背景，但不返回访客标识。星级为1–5整数，正文1–2000个 UTF-16 代码单元，请求体最多8192字节。服务器不接受审核状态或其他字段。原样重试相同 ID 返回202，不重复写入；同 ID 改写内容返回409。本人修改使用`PUT /api/{courses|teachers}/:id/reviews/:reviewId`，携带`revision`及新评分、正文和可选背景。同路径`DELETE`接收JSON`{"revision":0}`标记撤回。评分只统计公开且未撤回的记录；管理恢复不能覆盖作者撤回。
+相同路径支持 POST JSON：`{ "id": "客户端生成的 UUID v4", "rating": 5, "body": "评论正文" }`，可选`term`（例如`2025-1`）、`teacherName`，以及选填多维度字段 `grading`（给分 1–5）、`difficulty`（难度 1–5）、`workload`（作业量 1–5）、`recommended`（布尔值，是否推荐）。新评价关联服务端验证的匿名访客；同访客同对象不能通过换UUID或学期重复评分。列表增加`myReview`、自述背景与分项维度，且 `summary.dimensions` 返回各维度均值/推荐率与样本数，但不返回访客标识。星级为1–5整数，正文1–2000个 UTF-16 代码单元，请求体最多8192字节。服务器不接受审核状态或其他字段。原样重试相同 ID 返回202，不重复写入；同 ID 改写内容返回409。本人修改使用`PUT /api/{courses|teachers}/:id/reviews/:reviewId`，携带`revision`及新评分、正文和可选背景/维度。同路径`DELETE`接收JSON`{"revision":0}`标记撤回。评分只统计公开且未撤回的记录；管理恢复不能覆盖作者撤回。
 
 验证阶段的新投稿直接写为 published，提交后刷新评论和评分。公开列表及星级统计只使用 published 且未撤回的记录，既有 pending 和 rejected 不自动公开。被隐藏的评价修改后转为 pending 等待重新审核。用户不能通过 API 指定审核状态；最小本地管理工具负责审核、隐藏、恢复及记录理由。
 

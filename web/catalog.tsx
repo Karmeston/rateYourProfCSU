@@ -109,7 +109,7 @@ function CourseCard({
           {course.id < 0 && <span className="demo-badge">演示</span>}
         </div>
       </div>
-      <div className={`card-footer${showRatings ? '' : ' placeholder'}`}>
+      <div className={`card-footer${!showRatings ? ' placeholder' : course.average === null ? ' unrated-footer' : ''}`}>
         {!showRatings ? (
           <span className="metadata">查看课程评价</span>
         ) : course.average === null ? (

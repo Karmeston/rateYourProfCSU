@@ -1414,18 +1414,21 @@ select {
     grid-template-columns: minmax(0, 1fr) 95px;
     padding: 0.7rem 1rem;
   }
-  /* Without ratings the footer only repeats the card link, so rows drop it and use the full width. */
-  .course-list:not(.course-grid) .course-card:has(.card-footer.placeholder) {
+  /* Without a score the footer adds no signal in phone rows, so drop it and use the full width. */
+  .course-list:not(.course-grid) .course-card:has(.card-footer.placeholder),
+  .course-list:not(.course-grid) .course-card:has(.card-footer.unrated-footer) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .course-list:not(.course-grid) .card-footer.placeholder {
+  .course-list:not(.course-grid) .card-footer.placeholder,
+  .course-list:not(.course-grid) .card-footer.unrated-footer {
     display: none;
   }
   .course-list:not(.course-grid) {
     gap: 0.6rem;
   }
   /* The type badge sits in the row's corner instead of taking a line of its own. */
-  .course-list:not(.course-grid) .course-card:has(.card-footer.placeholder) .card-top {
+  .course-list:not(.course-grid) .course-card:has(.card-footer.placeholder) .card-top,
+  .course-list:not(.course-grid) .course-card:has(.card-footer.unrated-footer) .card-top {
     position: absolute;
     top: 0.7rem;
     right: 1rem;
@@ -1433,7 +1436,8 @@ select {
   .course-list:not(.course-grid) .card-content {
     padding-bottom: 0;
   }
-  .course-list:not(.course-grid) .course-card:has(.card-footer.placeholder) h2 {
+  .course-list:not(.course-grid) .course-card:has(.card-footer.placeholder) h2,
+  .course-list:not(.course-grid) .course-card:has(.card-footer.unrated-footer) h2 {
     margin-block: 0 0.2rem;
     padding-right: 4.5rem;
   }
@@ -1790,5 +1794,107 @@ select {
   }
   .context-fields label {
     flex: 1 1 100%;
+  }
+}
+
+/* Optional review dimensions summary, tags and picker. */
+.dimension-summary {
+  margin: -0.9rem 0 1.6rem;
+  padding: 1rem 1.25rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.dimension-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.85rem 1.2rem;
+  margin: 0;
+}
+.dimension-summary dt {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.dimension-summary dd {
+  margin: 0.2rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.dimension-summary strong {
+  font-size: 1.15rem;
+  color: #344b64;
+  margin-right: 0.3rem;
+}
+.dimension-summary small {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.dimension-summary .fine-print {
+  margin-top: 0.7rem;
+}
+.dimension-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.45rem 0 0.25rem;
+}
+.dimension-tags li {
+  font-size: 0.75rem;
+  color: #3d5168;
+  background: #eef3f7;
+  border-radius: 4px;
+  padding: 0.15rem 0.5rem;
+}
+.dimension-fields {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.85rem 0 0.5rem;
+}
+.dimension-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.75rem;
+}
+.dimension-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+}
+.dimension-label small {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.dimension-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.dimension-options button {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid #cfd7e0;
+  border-radius: 5px;
+  background: #fff;
+  color: #344b64;
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.dimension-options button[aria-pressed='true'] {
+  background: #e6f0fa;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .dimension-options button {
+    min-width: 40px;
+    min-height: 40px;
   }
 }

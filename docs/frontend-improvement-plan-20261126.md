@@ -124,27 +124,34 @@
 - 与原验收的差异：不在任何方案中的课程仍显示“所在培养方案”标题，并说明“已收录的培养方案中没有这门课，评价前请核对课程代码”，用于提醒学生核对，而不是空标题。
 - 搜索同档内，出现在现行方案中的课程排在不在方案中的课程之前。
 
-### P7 列表卡片看不到评分（需要后端配合，暂缓）
+### P7 列表卡片看不到评分（已完成本地实现，待确认迁移与部署）
 
 **现象**：`web/directory-data.ts` 只在排序为“评分优先／评价最多”时请求 `/api/courses/ratings`；默认排序下卡片底部只显示“查看课程评价”，用户看不出哪些课有人评过。
 
 **原因**：`/api/courses/ratings` 一次读取约 4,100 行，而 `workers.dev` 上缓存不生效，每次课程广场访问都请求会很快耗尽 D1 额度。
 
-**方案（二选一，需负责人确认后再做）**：
-- A：接入自定义域名后，评分接口的边缘缓存生效，把缓存时间从 60 秒提高到 5 分钟左右，再在所有排序下加载评分。
-- B：新增评分汇总表（课程 ID、平均分、评价数），在评价发布、修改、撤回、审核时更新；评分接口只读有评价的课程行。需要新迁移和对应测试，并检查 `src/moderation.ts` 中所有改变评价状态的路径。
+**实施方案（方案 B）**：
+- 新增迁移 `migrations/0017_course_rating_summaries.sql`，创建 `course_rating_summaries(course_id, review_count, rating_sum)` 并回填存量已发布且未撤回的课程评价。
+- 新增 `src/course-ratings.ts`，在 `src/reviews.ts`（发布、修改、撤回、重新提交）与 `src/moderation.ts`（网页后台及 CLI 的批准、隐藏、恢复）的 `db.batch` 事务中同步原子维护汇总表；写入与审核同时清除 `/api/courses/ratings` 边缘缓存。
+- `GET /api/courses/ratings` 改为仅查汇总表并关联 `courses.is_listed = 1`，只读取有评价的课程行，返回 `Cache-Control: private, max-age=60`。
+- 前端 `web/directory-data.ts` 默认拉取 `/api/courses/ratings`，卡片直接展示已有评分；手机端列表视图对无评分行仍保持紧凑单列，有评分行在右侧展示分数。评价发布/修改/撤回后调用 `invalidateCourseRatings()`，返回列表时自动刷新最新评分。
 
-### P8 评价维度只有总分（需要后端配合，暂缓）
+### P8 评价维度只有总分（已完成本地实现，待确认迁移与部署）
 
 **现象**：`course_reviews`（`migrations/0003_reviews.sql`）只有 1–5 总分和正文，选课时最关心的难度、给分、作业量、是否推荐都没有结构化信息。
 
-**方案**：追加迁移，为评价增加若干可空的选填字段（例如难度 1–5、给分 1–5、作业量 1–5、是否推荐 0/1）；写评价表单（`web/review-form.tsx`）放进“补充选课背景（选填）”同一折叠区；详情页汇总区显示各维度的平均值与样本数（样本过少时不显示）。旧评价这些字段为空。涉及 API 校验、审核修改流程和测试，工作量较大，建议在 P1–P6 之后单独立项，并由负责人确认迁移。
+**实施方案**：
+- 新增迁移 `migrations/0018_review_dimensions.sql`，对称向 `course_reviews` 与 `teacher_reviews` 添加可空选填列：`grading`（1–5）、`difficulty`（1–5）、`workload`（1–5）、`recommended`（0/1），存量评价保持 `NULL` 兼容。
+- 后端 `GET /api/{courses|teachers}/:id/reviews` 在既有星级分布 SQL 中一并聚合 `summary.dimensions`（零新增 SQL 与额外读取）；`POST`/`PUT`、幂等重试冲突检查、`myReview` 与管理后台 `src/admin-content.ts` 全链路支持这 4 个字段。
+- 前端 `web/review-form.tsx` 与 `web/community-forms.tsx` 在“补充评分维度与选课背景（选填）”折叠区提供可取消选择的维度按钮组，草稿在 `web/review-draft.ts` 中持久化校验；详情页 `web/reviews.tsx` 展示分项维度统计（样本较少时标注提示）及单条评价标签，管理后台同步展示。
 
-### P9 分享与搜索引擎收录（低优先级）
+### P9 分享与搜索引擎收录（已完成本地实现，待确认部署）
 
 **现象**：路由使用 `#/courses/2` 形式，页面 `<title>` 在前端设置，`web/index.html` 只有通用 description，没有 Open Graph 信息。微信等分享卡片只显示通用标题，搜索引擎无法收录单门课程。
 
-**方案**：至少为 `web/index.html` 补充站点级 `og:title`、`og:description`、`og:image`。若要逐课程收录，需要改为路径路由并由 Worker 为每门课注入标题和描述，这会让每次页面打开都消耗 Worker 请求额度，现阶段不建议做。
+**实施方案**：
+- 新增静态品牌分享封面图 `web/public/og-card.png`（1200×630 PNG），在 `web/public/_headers` 中配置 `max-age=86400` 缓存。
+- 在 `web/index.html` 补齐 `theme-color`、`og:type`、`og:locale`、`og:site_name`、`og:title`、`og:description`、`og:url`、`og:image`（含宽高与 alt）及 `twitter:card` 元信息；仍保持 Hash 路由，不消耗 Worker 请求额度。
 
 ## 发布记录
 

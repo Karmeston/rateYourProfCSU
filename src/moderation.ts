@@ -1,5 +1,6 @@
 import type { ModerationKind } from '../shared/admin.ts';
 import { isUuid } from './validation.ts';
+import { syncCourseRatingByReviewStatements } from './course-ratings.ts';
 
 export class ModerationError extends Error {
   code: 'invalid' | 'conflict';
@@ -125,6 +126,7 @@ export async function moderate(
       SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM ${target.table} WHERE id=? AND moderation_id=?) ON CONFLICT(id) DO NOTHING`,
       )
       .bind(token, kind, id, action, reason.trim(), actor, revision + 1, id, token),
+    ...(kind === 'course_review' ? syncCourseRatingByReviewStatements(db, id) : []),
   ]);
   if (!result[0].meta.changes)
     throw new ModerationError('conflict', '记录不存在或版本已变化，请重新inspect后处理');

@@ -24,14 +24,20 @@ function selectContent(kind: ModerationKind) {
   }
   return `SELECT r.id,r.status,r.revision,r.body,r.created_at,c.name,c.id AS resourceId,
     '${resource}' AS resourceKind,r.withdrawn_at,r.term,r.teacher_name AS teacherName,
-    ${kind === 'supplement' ? 'r.kind AS supplementKind,r.source_url AS sourceUrl' : 'r.rating'}
+    ${
+      kind === 'supplement'
+        ? 'r.kind AS supplementKind,r.source_url AS sourceUrl'
+        : 'r.rating,r.grading,r.difficulty,r.workload,r.recommended'
+    }
     FROM ${table} r JOIN ${resource} c ON c.id=r.${foreign}`;
 }
 function decorate(kind: ModerationKind, row: Record<string, unknown>): AdminItem {
   const actions = Object.keys(moderationTargets[kind].actions).filter(
     (action) => !row.withdrawn_at || !['approve', 'restore'].includes(action),
   );
-  return { ...row, kind, actions } as AdminItem;
+  const recommended =
+    'recommended' in row ? (row.recommended === null ? null : row.recommended === 1) : undefined;
+  return { ...row, ...(recommended !== undefined ? { recommended } : {}), kind, actions } as AdminItem;
 }
 export async function contentPage(
   db: D1Database,

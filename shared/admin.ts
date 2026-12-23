@@ -35,6 +35,10 @@ export type AdminItem = {
   resourceKind: 'courses' | 'teachers' | null;
   withdrawn_at: string | null;
   rating?: number;
+  grading?: number | null;
+  difficulty?: number | null;
+  workload?: number | null;
+  recommended?: boolean | null;
   supplementKind?: 'assessment' | 'materials' | 'correction' | 'other';
   sourceUrl?: string | null;
   actions: (keyof typeof actionLabels)[];

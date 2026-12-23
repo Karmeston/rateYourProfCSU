@@ -9,7 +9,7 @@ import {
 import { reportReasons, supplementKinds } from '../shared/community';
 import { useData } from './use-data';
 import { AdminFailure, AdminRequestError, adminRequest } from './admin-api';
-import { ContextLine } from './community-forms';
+import { ContextLine, DimensionsLine } from './community-forms';
 
 export function AdminContent({ kind, relogin }: { kind: ModerationKind; relogin: () => void }) {
   const [status, setStatus] = useState(kind === 'report' ? 'open' : 'pending'),
@@ -161,6 +161,7 @@ function AdminContentItem({
       <ContextLine {...item} />
       {item.supplementKind && <p>{supplementKinds[item.supplementKind]}</p>}
       {item.rating !== undefined && <p>评分：{item.rating} / 5</p>}
+      <DimensionsLine {...item} />
       <p className="review-body">{item.body || '未补充说明'}</p>
       {item.sourceUrl && (
         <p>

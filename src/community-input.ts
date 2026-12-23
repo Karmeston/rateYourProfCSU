@@ -1,4 +1,11 @@
-import { validTerm, validTeacher, type ReviewContext } from '../shared/community.ts';
+import {
+  validTerm,
+  validTeacher,
+  validDimensionScore,
+  validRecommended,
+  type ReviewContext,
+  type ReviewDimensions,
+} from '../shared/community.ts';
 export function objectInput(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -19,6 +26,23 @@ export function contextInput(data: Record<string, unknown>): ReviewContext | nul
     ? {
         term: term as string | null,
         teacherName: typeof teacherName === 'string' ? teacherName.trim() : null,
+      }
+    : null;
+}
+export function dimensionsInput(data: Record<string, unknown>): ReviewDimensions | null {
+  const grading = data.grading ?? null;
+  const difficulty = data.difficulty ?? null;
+  const workload = data.workload ?? null;
+  const recommended = data.recommended ?? null;
+  return validDimensionScore(grading) &&
+    validDimensionScore(difficulty) &&
+    validDimensionScore(workload) &&
+    validRecommended(recommended)
+    ? {
+        grading: grading as number | null,
+        difficulty: difficulty as number | null,
+        workload: workload as number | null,
+        recommended: recommended as boolean | null,
       }
     : null;
 }
