@@ -21,6 +21,8 @@ test('重新打开补充草稿保留提交编号和选课背景，未完成的�
     readSupplementDraft(JSON.stringify({ ...original, visitor_id: 'ignored' })),
     original,
   );
+  const withExam = { ...original, examKind: 'final', hasAnswer: true };
+  assert.deepEqual(readSupplementDraft(JSON.stringify(withExam)), withExam);
 });
 
 test('损坏或超长的浏览器草稿不进入表单', () => {
@@ -39,6 +41,8 @@ test('损坏或超长的浏览器草稿不进入表单', () => {
       { sourceUrl: 'a'.repeat(2049) },
       { term: '2025-3' },
       { teacherName: '' },
+      { examKind: 'invalid' },
+      { hasAnswer: 1 },
       { body: '正文\0' },
       { sourceUrl: null },
     ].map((patch) => JSON.stringify({ ...draft(), ...patch })),

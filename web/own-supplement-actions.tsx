@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { supplementKinds, type OwnSupplement } from '../shared/community';
 import { ContextLine } from './community-forms';
+import { SupplementFilesList, SupplementMetaTags } from './supplement-files-list';
 import { send } from './visitor';
 
 export function OwnSupplementActions({
@@ -53,8 +54,15 @@ export function OwnSupplementActions({
               ? '待审核'
               : '未通过审核或已隐藏'}
       </strong>
+      <SupplementMetaTags examKind={supplement.examKind} hasAnswer={supplement.hasAnswer} />
       <ContextLine {...supplement} />
       <p className="review-body">{supplement.body}</p>
+      <SupplementFilesList
+        files={supplement.files}
+        fileHref={(file, download) =>
+          `${endpoint}/${supplement.id}/files/${file.id}${download ? '?download=1' : ''}`
+        }
+      />
       <div className="supplement-actions">
         <button
           className="text-button"

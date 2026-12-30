@@ -9,6 +9,7 @@
   },
   "ratelimits": [
     { "name": "PUBLIC_DATA_LIMITER", "namespace_id": "878708", "simple": { "limit": 90, "period": 60 } },
+    { "name": "FILE_UPLOAD_LIMITER", "namespace_id": "878709", "simple": { "limit": 30, "period": 60 } },
     { "name": "ADMIN_LOGIN_LIMITER", "namespace_id": "878705", "simple": { "limit": 5, "period": 60 } },
     { "name": "ADMIN_WRITE_LIMITER", "namespace_id": "878706", "simple": { "limit": 60, "period": 60 } },
     { "name": "TRAFFIC_LIMITER", "namespace_id": "878707", "simple": { "limit": 20, "period": 60 } },
@@ -35,6 +36,12 @@
       "database_name": "rate-your-prof-csu",
       "database_id": "d7a3e1dd-ac0d-4dcd-904b-d162c917e91c",
       "migrations_dir": "migrations",
+    },
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MATERIALS_BUCKET",
+      "bucket_name": "rate-your-prof-csu-materials",
     },
   ],
   "triggers": { "crons": ["17 3 * * *"] },

@@ -4,6 +4,34 @@ export const supplementKinds = {
   correction: '课程信息纠错',
   other: '其他补充',
 } as const;
+export const examKinds = {
+  final: '期末试卷',
+  midterm: '期中试卷',
+  quiz: '随堂测验',
+  recall: '考题回忆版',
+  notes: '复习笔记',
+  homework: '作业与实验参考',
+} as const;
+export type ExamKind = keyof typeof examKinds;
+export const maxSupplementFileBytes = 15 * 1024 * 1024;
+export const maxSupplementFilesCount = 10;
+export const maxSupplementTotalBytes = 40 * 1024 * 1024;
+export const supplementFileAccept =
+  '.pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.ppt,.pptx,.zip';
+export const inlinePreviewMimeTypes = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+export type SupplementFile = {
+  id: string;
+  originalName: string;
+  contentType: string;
+  sizeBytes: number;
+  previewable: boolean;
+  created_at: string;
+};
 export const reportReasons = {
   spam: '广告或重复内容',
   abuse: '辱骂或攻击',
@@ -34,11 +62,14 @@ export type SupplementContent = ReviewContext & {
   kind: keyof typeof supplementKinds;
   body: string;
   sourceUrl: string | null;
+  examKind: ExamKind | null;
+  hasAnswer: boolean | null;
 };
 export type Supplement = SupplementContent & {
   id: string;
   created_at: string;
   updated_at: string | null;
+  files: SupplementFile[];
 };
 export type OwnSupplement = Supplement & {
   status: 'published' | 'pending' | 'rejected';
@@ -86,4 +117,12 @@ export function validDimensionScore(value: unknown) {
 }
 export function validRecommended(value: unknown) {
   return value === null || typeof value === 'boolean';
+}
+export function validExamKind(value: unknown) {
+  return value === null || (typeof value === 'string' && Object.hasOwn(examKinds, value));
+}
+export function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }

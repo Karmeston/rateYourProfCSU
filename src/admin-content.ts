@@ -1,5 +1,7 @@
 import { moderationKinds, type AdminItem, type ModerationKind } from '../shared/admin.ts';
+import type { SupplementFile } from '../shared/community.ts';
 import { moderationTargets } from './moderation.ts';
+import { listSupplementFiles } from './supplement-files.ts';
 
 export function isModerationKind(value: unknown): value is ModerationKind {
   return typeof value === 'string' && Object.hasOwn(moderationKinds, value);
@@ -26,18 +28,31 @@ function selectContent(kind: ModerationKind) {
     '${resource}' AS resourceKind,r.withdrawn_at,r.term,r.teacher_name AS teacherName,
     ${
       kind === 'supplement'
-        ? 'r.kind AS supplementKind,r.source_url AS sourceUrl'
+        ? 'r.kind AS supplementKind,r.source_url AS sourceUrl,r.exam_kind AS examKind,r.has_answer AS hasAnswer'
         : 'r.rating,r.grading,r.difficulty,r.workload,r.recommended'
     }
     FROM ${table} r JOIN ${resource} c ON c.id=r.${foreign}`;
 }
-function decorate(kind: ModerationKind, row: Record<string, unknown>): AdminItem {
+function decorate(
+  kind: ModerationKind,
+  row: Record<string, unknown>,
+  filesBySupplement?: Map<string, SupplementFile[]>,
+): AdminItem {
   const actions = Object.keys(moderationTargets[kind].actions).filter(
     (action) => !row.withdrawn_at || !['approve', 'restore'].includes(action),
   );
   const recommended =
     'recommended' in row ? (row.recommended === null ? null : row.recommended === 1) : undefined;
-  return { ...row, ...(recommended !== undefined ? { recommended } : {}), kind, actions } as AdminItem;
+  const hasAnswer =
+    'hasAnswer' in row ? (row.hasAnswer === null ? null : row.hasAnswer === 1) : undefined;
+  return {
+    ...row,
+    ...(recommended !== undefined ? { recommended } : {}),
+    ...(hasAnswer !== undefined ? { hasAnswer } : {}),
+    ...(kind === 'supplement' ? { files: filesBySupplement?.get(String(row.id)) ?? [] } : {}),
+    kind,
+    actions,
+  } as AdminItem;
 }
 export async function contentPage(
   db: D1Database,
@@ -58,10 +73,16 @@ export async function contentPage(
     db.prepare(`${query} ORDER BY r.created_at,r.id LIMIT 21 OFFSET ?`).bind(...bindings, offset),
     db.prepare(`SELECT count(*) AS total FROM (${query})`).bind(...bindings),
   ]);
+  const pageRows = (rows.results as Record<string, unknown>[]).slice(0, 20);
+  const files =
+    kind === 'supplement'
+      ? await listSupplementFiles(
+          db,
+          pageRows.map((row) => String(row.id)),
+        )
+      : undefined;
   return {
-    items: (rows.results as Record<string, unknown>[])
-      .slice(0, 20)
-      .map((row) => decorate(kind, row)),
+    items: pageRows.map((row) => decorate(kind, row, files)),
     total: (count.results[0] as { total: number }).total,
     offset,
     hasMore: rows.results.length > 20,
@@ -72,5 +93,7 @@ export async function contentItem(db: D1Database, kind: ModerationKind, id: stri
     .prepare(`${selectContent(kind)} WHERE r.id=?`)
     .bind(id)
     .first<Record<string, unknown>>();
-  return row ? decorate(kind, row) : null;
+  if (!row) return null;
+  const files = kind === 'supplement' ? await listSupplementFiles(db, [id]) : undefined;
+  return decorate(kind, row, files);
 }

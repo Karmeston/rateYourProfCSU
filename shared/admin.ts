@@ -1,3 +1,5 @@
+import type { ExamKind, SupplementFile } from './community.ts';
+
 export const moderationKinds = {
   supplement: '课程资料',
   course_review: '课程评价',
@@ -40,6 +42,9 @@ export type AdminItem = {
   workload?: number | null;
   recommended?: boolean | null;
   supplementKind?: 'assessment' | 'materials' | 'correction' | 'other';
+  examKind?: ExamKind | null;
+  hasAnswer?: boolean | null;
+  files?: SupplementFile[];
   sourceUrl?: string | null;
   actions: (keyof typeof actionLabels)[];
   term?: string | null;

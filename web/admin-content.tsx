@@ -10,6 +10,7 @@ import { reportReasons, supplementKinds } from '../shared/community';
 import { useData } from './use-data';
 import { AdminFailure, AdminRequestError, adminRequest } from './admin-api';
 import { ContextLine, DimensionsLine } from './community-forms';
+import { SupplementFilesList, SupplementMetaTags } from './supplement-files-list';
 
 export function AdminContent({ kind, relogin }: { kind: ModerationKind; relogin: () => void }) {
   const [status, setStatus] = useState(kind === 'report' ? 'open' : 'pending'),
@@ -160,9 +161,14 @@ function AdminContentItem({
       <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString('zh-CN')}</time>
       <ContextLine {...item} />
       {item.supplementKind && <p>{supplementKinds[item.supplementKind]}</p>}
+      <SupplementMetaTags examKind={item.examKind} hasAnswer={item.hasAnswer} />
       {item.rating !== undefined && <p>评分：{item.rating} / 5</p>}
       <DimensionsLine {...item} />
       <p className="review-body">{item.body || '未补充说明'}</p>
+      <SupplementFilesList
+        files={item.files}
+        fileHref={(file, download) => `/api/admin/files/${file.id}${download ? '?download=1' : ''}`}
+      />
       {item.sourceUrl && (
         <p>
           <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer">

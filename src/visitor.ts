@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { getSignedCookie, setSignedCookie } from 'hono/cookie';
 import { readBody } from './request-body.ts';
-import { reserveQuota } from './quota-guard.ts';
+import { reserveQuota, reserveUploadQuota } from './quota-guard.ts';
 import type { ServiceEvent } from '../shared/service-monitor.ts';
 import type { ReadReservation } from './quota-guard.ts';
 
@@ -39,13 +39,19 @@ function unavailable(c: VisitorContext) {
   return c.json({ error: '互动服务暂时不可用，请稍后重试。' }, 503);
 }
 
-export function checkWriteRequest(c: VisitorContext) {
+export function checkWriteOrigin(c: VisitorContext) {
   const origin = c.req.header('Origin');
   if (
     (origin && origin !== new URL(c.req.url).origin) ||
     c.req.header('Sec-Fetch-Site') === 'cross-site'
   )
     return c.json({ error: '不支持跨站提交' }, 403);
+  return null;
+}
+
+export function checkWriteRequest(c: VisitorContext) {
+  const crossSite = checkWriteOrigin(c);
+  if (crossSite) return crossSite;
   if (c.req.header('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json')
     return c.json({ error: '请使用 JSON 提交' }, 415);
   return null;
@@ -96,6 +102,17 @@ export async function limitWrite(c: VisitorContext, action: 'publish' | 'vote') 
   if (!limiter) return unavailable(c);
   if (!(await limiter.limit({ key: `visitor:${c.get('visitorId')}` })).success) return limited(c);
   return reserveQuota(c, 'interaction');
+}
+
+export async function limitFileUpload(c: VisitorContext, sizeBytes: number) {
+  const rejected = requireVisitor(c);
+  if (rejected) return rejected;
+  const ip = await networkKey(c);
+  if (!ip || !c.env.NETWORK_LIMITER || !c.env.FILE_UPLOAD_LIMITER) return unavailable(c);
+  if (!(await c.env.NETWORK_LIMITER.limit({ key: `write:${ip}` })).success) return limited(c);
+  if (!(await c.env.FILE_UPLOAD_LIMITER.limit({ key: `upload:${c.get('visitorId')}` })).success)
+    return limited(c);
+  return reserveUploadQuota(c, sizeBytes);
 }
 
 const visitor = new Hono<AppEnv>();

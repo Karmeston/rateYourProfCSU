@@ -6,6 +6,7 @@ import visitor, { type AppEnv } from './visitor.ts';
 import community from './community.ts';
 import admin from './admin.ts';
 import traffic, { pruneTraffic } from './traffic.ts';
+import { pruneSupplementFiles } from './supplement-files.ts';
 import { protectPublicData } from './quota-guard.ts';
 import { monitorService } from './service-monitor.ts';
 import { redirectCourseAlias } from './course-aliases.ts';
@@ -49,6 +50,8 @@ app.onError((error, c) => {
 app.notFound((c) => c.json({ error: 'Not found' }, 404));
 export default Object.assign(app, {
   scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(pruneTraffic(env.DB));
+    ctx.waitUntil(
+      Promise.all([pruneTraffic(env.DB), pruneSupplementFiles(env.DB, env.MATERIALS_BUCKET)]),
+    );
   },
 });

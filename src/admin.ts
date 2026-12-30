@@ -9,6 +9,7 @@ import { overview } from './admin-overview.ts';
 import { moderate, ModerationError } from './moderation.ts';
 import { deletePublicCache } from './public-cache.ts';
 import { courseRatingsCacheUrl } from './course-ratings.ts';
+import { readFileRecord, streamSupplementFile } from './supplement-files.ts';
 
 const admin = new Hono<AppEnv>();
 admin.use('*', async (c, next) => {
@@ -75,6 +76,23 @@ admin.get('/content/:kind/:id', async (c) => {
     return c.json({ error: '参数不合法' }, 400);
   const item = await contentItem(c.env.DB, kind, id);
   return item ? c.json({ item }) : c.json({ error: '记录不存在' }, 404);
+});
+admin.get('/files/:fileId', async (c) => {
+  const fileId = c.req.param('fileId');
+  const query = c.req.queries();
+  const download = query.download?.[0] === '1';
+  if (
+    !isUuid(fileId) ||
+    Object.entries(query).some(
+      ([key, values]) => key !== 'download' || values.length !== 1 || values[0] !== '1',
+    )
+  )
+    return c.json({ error: '参数不合法' }, 400);
+  if (!c.env.MATERIALS_BUCKET)
+    return c.json({ error: '附件存储暂不可用，请稍后重试。' }, 503);
+  const file = await readFileRecord(c.env.DB, fileId);
+  if (!file || file.deleted_at) return c.json({ error: '附件不存在' }, 404);
+  return streamSupplementFile(c.env.MATERIALS_BUCKET, file, { download, isPublic: false });
 });
 admin.post('/moderate', async (c) => {
   const rejected = checkAdminWrite(c);

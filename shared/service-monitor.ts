@@ -22,6 +22,7 @@ export const quotaOperations = {
   content: '详情与评价读取',
   interaction: '评价与互动提交',
   traffic: '浏览量上报',
+  upload: '附件上传（KB）',
 } as const;
 
 export type ServiceEvent = keyof typeof serviceEvents;

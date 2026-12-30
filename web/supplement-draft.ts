@@ -1,18 +1,24 @@
 import {
   supplementKinds,
+  validExamKind,
+  validRecommended,
   validTerm,
   validTeacher,
   type SupplementContent,
 } from '../shared/community.ts';
 
-export type SupplementDraft = Omit<SupplementContent, 'sourceUrl'> & {
+export type SupplementDraft = Omit<SupplementContent, 'sourceUrl' | 'examKind' | 'hasAnswer'> & {
   id: string;
   sourceUrl: string;
+  examKind?: SupplementContent['examKind'];
+  hasAnswer?: SupplementContent['hasAnswer'];
 };
 
 export function readSupplementDraft(value: string | null): SupplementDraft | null {
   try {
-    const draft = JSON.parse(value ?? 'null') as SupplementDraft | null;
+    const draft = JSON.parse(value ?? 'null') as Partial<SupplementDraft> | null;
+    const examKind = draft?.examKind ?? null;
+    const hasAnswer = draft?.hasAnswer ?? null;
     if (
       !draft ||
       typeof draft.id !== 'string' ||
@@ -25,18 +31,22 @@ export function readSupplementDraft(value: string | null): SupplementDraft | nul
       typeof draft.sourceUrl !== 'string' ||
       draft.sourceUrl.length > 2048 ||
       draft.sourceUrl.includes('\0') ||
-      !validTerm(draft.term) ||
-      !validTeacher(draft.teacherName)
+      !validTerm(draft.term ?? null) ||
+      !validTeacher(draft.teacherName ?? null) ||
+      !validExamKind(examKind) ||
+      !validRecommended(hasAnswer)
     )
       return null;
     // A draft may contain an incomplete URL; server validation still applies at submission.
     return {
       id: draft.id,
-      kind: draft.kind,
+      kind: draft.kind as SupplementDraft['kind'],
       body: draft.body,
       sourceUrl: draft.sourceUrl,
-      term: draft.term,
-      teacherName: draft.teacherName,
+      term: draft.term ?? null,
+      teacherName: draft.teacherName ?? null,
+      ...(draft.examKind !== undefined ? { examKind } : {}),
+      ...(draft.hasAnswer !== undefined ? { hasAnswer } : {}),
     };
   } catch {
     return null;

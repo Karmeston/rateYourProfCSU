@@ -14,6 +14,8 @@ const budgets = {
   content: { daily: 2_300_000, network: 575_000 },
   interaction: { daily: 40_000, network: 2_400 },
   traffic: { daily: 12_000, network: 480 },
+  // Upload budget is tracked in KiB: 200 MiB daily global, 60 MiB daily per network.
+  upload: { daily: 204_800, network: 61_440 },
 } as const;
 
 const costs = {
@@ -23,6 +25,7 @@ const costs = {
   content: ['content', 50],
   interaction: ['interaction', 12],
   traffic: ['traffic', 6],
+  upload: ['upload', 1],
 } as const;
 
 const readOperations = new Set<Operation>(['catalog', 'program', 'facets', 'content']);
@@ -115,11 +118,21 @@ export class QuotaGuard {
       return new Response(null, { status: 204 });
     }
     if (url.pathname !== '/quota') return new Response(null, { status: 404 });
-    const input = await request.json<{ operation: Operation; network: string }>();
-    if (!input || !Object.hasOwn(costs, input.operation) || !/^[a-f0-9]{64}$/.test(input.network))
+    const input = await request.json<{ operation: Operation; network: string; units?: number }>();
+    if (
+      !input ||
+      !Object.hasOwn(costs, input.operation) ||
+      !/^[a-f0-9]{64}$/.test(input.network) ||
+      (input.units !== undefined &&
+        (input.operation !== 'upload' ||
+          !Number.isSafeInteger(input.units) ||
+          input.units < 1 ||
+          input.units > 20_000))
+    )
       return new Response(null, { status: 400 });
 
-    const [lane, units] = costs[input.operation];
+    const [lane, defaultUnits] = costs[input.operation];
+    const units = input.units ?? defaultUnits;
     const { daily, network } = budgets[lane];
     const now = Date.now();
     const day = Math.floor(now / dayMs);
@@ -198,7 +211,7 @@ function guardUnavailable(c: AppContext) {
   return c.json({ error: '服务暂时不可用，请稍后重试。' }, 503);
 }
 
-export async function reserveQuota(c: AppContext, operation: Operation) {
+export async function reserveQuota(c: AppContext, operation: Operation, units?: number) {
   const ip = edgeNetwork(c);
   if (!ip && localRequest(c)) return null;
   const { QUOTA_GUARD, VISITOR_SECRET } = c.env;
@@ -209,7 +222,7 @@ export async function reserveQuota(c: AppContext, operation: Operation) {
     const stub = QUOTA_GUARD.get(QUOTA_GUARD.idFromName('public-d1'));
     const response = await stub.fetch('https://internal/quota', {
       method: 'POST',
-      body: JSON.stringify({ operation, network }),
+      body: JSON.stringify({ operation, network, ...(units !== undefined ? { units } : {}) }),
     });
     if (response.status === 204) {
       if (readOperations.has(operation)) {
@@ -227,6 +240,11 @@ export async function reserveQuota(c: AppContext, operation: Operation) {
     // Fail closed so an unavailable quota store cannot send unbounded requests to D1.
   }
   return guardUnavailable(c);
+}
+
+export function reserveUploadQuota(c: AppContext, bytes: number) {
+  const kib = Math.max(1, Math.ceil(bytes / 1024));
+  return reserveQuota(c, 'upload', kib);
 }
 
 // Best effort: a missed correction only under-counts one request and must not fail the response.
