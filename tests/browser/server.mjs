@@ -15,7 +15,9 @@ const env = {
 await migrate(env.DB);
 await env.DB.prepare("INSERT INTO courses(id,name,department,category) VALUES(1,'测试代数','数学院','major')").run();
 // Serve compiled clients on loopback only. Never touch the development database.
-for (const [mode, port] of [['production', 41918], ['local-d1', 41917]]) {
+const localPort = Number(process.env.E2E_LOCAL_PORT ?? 18717);
+const prodPort = Number(process.env.E2E_PROD_PORT ?? 18718);
+for (const [mode, port] of [['production', prodPort], ['local-d1', localPort]]) {
   const config = {
     root: 'web',
     mode,

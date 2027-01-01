@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const pdf = name => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
+const prodURL = `http://127.0.0.1:${process.env.E2E_PROD_PORT ?? 18718}`;
 
 test('手机搜索、评价修改与撤回、返回保留搜索条件', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -77,7 +78,7 @@ test('图片处理失败不上传，多附件中断重试后才可审核、隐�
 
 test('静态目录在评分请求失败时保留分页并可重试', async ({ page }) => {
   await page.route('**/api/courses/ratings', route => route.abort(), { times: 1 });
-  await page.goto('http://127.0.0.1:41918/#/courses?sort=rating');
+  await page.goto(`${prodURL}/#/courses?sort=rating`);
   await expect(page.getByText(/评分排序暂不可用/)).toBeVisible();
   await expect(page.locator('.course-list > li')).toHaveCount(24);
   const retry = page.waitForResponse('**/api/courses/ratings');
@@ -100,7 +101,7 @@ test('生产目录普通排序可重试，详情往返仅解析一份快照', as
     return route.continue();
   });
   await page.route('**/api/courses/ratings', route => route.abort(), { times: 1 });
-  await page.goto('http://127.0.0.1:41918/#/courses');
+  await page.goto(`${prodURL}/#/courses`);
   await expect(page.getByText(/评分暂不可用/)).toBeVisible();
   await button(page, '重试').click();
   await expect(page.getByText(/评分暂不可用/)).toHaveCount(0);
@@ -113,7 +114,7 @@ test('生产目录普通排序可重试，详情往返仅解析一份快照', as
 test('目录下载失败可以重试，页面分包失败保留导航和恢复入口', async ({ page }) => {
   await page.route('**/public-directory-*.json', route => route.abort(), { times: 1 });
   await page.route('**/detail-*.js', route => route.abort());
-  await page.goto('http://127.0.0.1:41918/#/courses');
+  await page.goto(`${prodURL}/#/courses`);
   await button(page, '重新加载').click();
   await page.locator('.course-list a').first().click();
   await expect(button(page, '刷新页面')).toBeVisible();
