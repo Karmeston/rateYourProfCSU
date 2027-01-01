@@ -35,6 +35,7 @@ export const moderationTargets: Record<
     actions: { approve: 'published', reject: 'rejected', hide: 'rejected', restore: 'published' },
   },
   report: { table: 'content_reports', actions: { resolve: 'resolved', dismiss: 'dismissed' } },
+  feedback: { table: 'site_feedback', actions: { resolve: 'resolved', dismiss: 'dismissed' } },
 };
 
 export async function moderate(
@@ -158,9 +159,12 @@ export async function inspect(db: D1Database, kind: string, id: string) {
 }
 
 export async function queue(db: D1Database) {
-  const [reports, supplements, courses, teachers] = await db.batch([
+  const [reports, feedbackRows, supplements, courses, teachers] = await db.batch([
     db.prepare(
       "SELECT id,target_kind,target_id,reason,details,revision,created_at FROM content_reports WHERE status='open' ORDER BY created_at LIMIT 50",
+    ),
+    db.prepare(
+      "SELECT id,target,body,revision,created_at FROM site_feedback WHERE status='open' ORDER BY created_at,id LIMIT 50",
     ),
     db.prepare(
       "SELECT s.id,s.course_id,c.name,s.kind,s.body,s.source_url,s.term,s.teacher_name,s.revision,s.created_at FROM course_supplements s JOIN courses c ON c.id=s.course_id WHERE s.status='pending' AND s.expected_files IS NULL AND s.withdrawn_at IS NULL AND c.is_listed=1 ORDER BY s.created_at,s.id LIMIT 50",
@@ -174,6 +178,7 @@ export async function queue(db: D1Database) {
   ]);
   return {
     reports: reports.results,
+    feedback: feedbackRows.results,
     supplements: supplements.results,
     reviews: { courses: courses.results, teachers: teachers.results },
   };

@@ -1,66 +1,65 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { SubmissionError, send } from './visitor';
 
-const githubProjectUrl = 'https://github.com/Karmeston/rateYourProfCSU';
+const githubIssuesUrl = 'https://github.com/Karmeston/rateYourProfCSU/issues';
 const feedbackEmail = 'karmeston@gmail.com';
 
-const issueTemplates = [
-  {
-    title: '课程缺失 / 信息纠错',
-    description: '缺课、课号或开课学院有误、培养方案对不上',
-    labels: 'feedback,course-data',
-    prefix: '[课程反馈] ',
-    body: [
-      '课程名称：',
-      '课程代码（选填）：',
-      '所属学院与专业：',
-      '问题描述与依据（如教务方案版本）：',
-    ].join('\n'),
-  },
-  {
-    title: '往年试题 / 资料反馈',
-    description: '附件无法打开、资料有误或需要移除',
-    labels: 'feedback,materials',
-    prefix: '[资料反馈] ',
-    body: ['课程名称或链接：', '问题描述：'].join('\n'),
-  },
-  {
-    title: '功能建议 / Bug 反馈',
-    description: '页面异常、体验问题或新功能建议',
-    labels: 'feedback,site',
-    prefix: '[站点反馈] ',
-    body: ['问题或建议：', '复现步骤 / 设备环境（选填）：'].join('\n'),
-  },
-] as const;
-
-function issueHref(item: (typeof issueTemplates)[number]) {
-  const params = new URLSearchParams({
-    labels: item.labels,
-    title: item.prefix,
-    body: item.body,
-  });
-  return `${githubProjectUrl}/issues/new?${params}`;
-}
-
-function mailtoHref() {
-  const params = new URLSearchParams({
-    subject: '[rateMyProfCSU反馈] ',
-    body: [
-      '问题类型（课程纠错 / 资料反馈 / Bug 或建议）：',
-      '课程名称与代码（如涉及）：',
-      '所属学院与专业（选填）：',
-      '具体说明：',
-    ].join('\n'),
-  });
-  return `mailto:${feedbackEmail}?${params.toString().replace(/\+/g, '%20')}`;
-}
-
 export function Guide() {
+  const [target, setTarget] = useState('');
+  const [body, setBody] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const request = useRef(crypto.randomUUID());
+  const lock = useRef(false);
+
   useEffect(() => {
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(false), 2500);
     return () => window.clearTimeout(timer);
   }, [copied]);
+
+  function edited() {
+    request.current = crypto.randomUUID();
+    setError('');
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const trimmedBody = body.trim();
+    if (lock.current || !trimmedBody) return;
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const trimmedTarget = target.trim();
+      await send('/api/feedback', 'POST', {
+        id: request.current,
+        ...(trimmedTarget ? { target: trimmedTarget } : {}),
+        body: trimmedBody,
+      });
+      setSent(true);
+    } catch (cause) {
+      setError(
+        cause instanceof SubmissionError
+          ? cause.message
+          : '提交失败，请原样重试或改用下方联系方式。',
+      );
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+
+  function resetForm() {
+    request.current = crypto.randomUUID();
+    setTarget('');
+    setBody('');
+    setError('');
+    setSent(false);
+  }
+
   async function copyEmail() {
     try {
       await navigator.clipboard.writeText(feedbackEmail);
@@ -69,51 +68,89 @@ export function Guide() {
       setCopied(false);
     }
   }
+
   return (
     <div className="guide-page feedback-page">
       <h1>反馈</h1>
       <p className="feedback-intro">
-        课程缺失、信息有误、资料问题或功能建议，欢迎通过 GitHub Issue 或邮件反馈。按下方模板填写，便于快速核对与处理。
+        课程缺失、信息有误、资料问题或站点建议，可直接在下方提交（直达维护后台），也可通过 GitHub 或邮件联系。
       </p>
-      <section className="feedback-section" aria-labelledby="issue-feedback-heading">
-        <h2 id="issue-feedback-heading">GitHub Issue（推荐）</h2>
-        <div className="feedback-cards">
-          {issueTemplates.map((item) => (
-            <a
-              key={item.title}
-              className="feedback-card"
-              href={issueHref(item)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <strong>{item.title} ↗</strong>
-              <span>{item.description}</span>
+
+      <section className="feedback-section" aria-labelledby="site-feedback-heading">
+        <h2 id="site-feedback-heading">站内反馈</h2>
+        {sent ? (
+          <div className="feedback-done" role="status">
+            <p>反馈已收到，维护者会在后台查看。</p>
+            <button type="button" className="secondary-button" onClick={resetForm}>
+              继续提交
+            </button>
+          </div>
+        ) : (
+          <form className="feedback-form" onSubmit={(event) => void submit(event)}>
+            <label>
+              相关课程或页面（选填）
+              <input
+                type="text"
+                maxLength={120}
+                disabled={busy}
+                value={target}
+                onChange={(event) => {
+                  setTarget(event.target.value);
+                  edited();
+                }}
+                placeholder="例如：课程名称、课号或页面位置"
+              />
+            </label>
+            <label>
+              反馈内容
+              <textarea
+                required
+                rows={4}
+                maxLength={2000}
+                disabled={busy}
+                value={body}
+                onChange={(event) => {
+                  setBody(event.target.value);
+                  edited();
+                }}
+                placeholder="请说明发现的问题或建议…"
+              />
+            </label>
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="feedback-form-actions">
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={busy || !body.trim()}
+              >
+                {busy ? '正在提交…' : '提交反馈'}
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+
+      <section className="guide-feedback" aria-labelledby="other-channels-heading">
+        <h2 id="other-channels-heading">其他方式</h2>
+        <ul className="feedback-links">
+          <li>
+            <span>GitHub：</span>
+            <a href={githubIssuesUrl} target="_blank" rel="noopener noreferrer">
+              github.com/Karmeston/rateYourProfCSU/issues ↗
             </a>
-          ))}
-        </div>
-      </section>
-      <section className="feedback-section" aria-labelledby="email-feedback-heading">
-        <h2 id="email-feedback-heading">邮件反馈（无需 GitHub 账号）</h2>
-        <p className="fine-print">
-          请保留默认邮件主题前缀 <code>[rateMyProfCSU反馈]</code>，方便自动归类与及时回复。
-        </p>
-        <div className="feedback-email-actions">
-          <a className="primary-button" href={mailtoHref()}>
-            发送反馈邮件
-          </a>
-          <button type="button" className="secondary-button" onClick={() => void copyEmail()}>
-            {copied ? '已复制邮箱' : `复制 ${feedbackEmail}`}
-          </button>
-        </div>
-      </section>
-      <section className="guide-feedback" aria-labelledby="project-links-heading">
-        <h2 id="project-links-heading">关于项目</h2>
-        <p>
-          评价与上传资料均匿名，提交后可在原浏览器修改或撤回；开源仓库：{' '}
-          <a href={githubProjectUrl} target="_blank" rel="noopener noreferrer">
-            Karmeston/rateYourProfCSU ↗
-          </a>
-        </p>
+          </li>
+          <li>
+            <span>邮箱：</span>
+            <a href={`mailto:${feedbackEmail}`}>{feedbackEmail}</a>
+            <button type="button" className="text-button" onClick={() => void copyEmail()}>
+              {copied ? '已复制' : '复制'}
+            </button>
+          </li>
+        </ul>
       </section>
     </div>
   );

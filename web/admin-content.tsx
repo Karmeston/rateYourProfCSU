@@ -13,14 +13,14 @@ import { ContextLine, DimensionsLine } from './community-forms';
 import { SupplementFilesList, SupplementMetaTags } from './supplement-files-list';
 
 export function AdminContent({ kind, relogin }: { kind: ModerationKind; relogin: () => void }) {
-  const [status, setStatus] = useState(kind === 'report' ? 'open' : 'pending'),
+  const isQueue = kind === 'report' || kind === 'feedback';
+  const [status, setStatus] = useState(isQueue ? 'open' : 'pending'),
     [offset, setOffset] = useState(0),
     [input, setInput] = useState(''),
     [q, setQ] = useState('');
   const query = new URLSearchParams({ kind, status, offset: String(offset), q });
   const result = useData<AdminQueue>(`/api/admin/content?${query}`);
-  const statuses =
-    kind === 'report' ? ['open', 'resolved', 'dismissed'] : ['pending', 'published', 'rejected'];
+  const statuses = isQueue ? ['open', 'resolved', 'dismissed'] : ['pending', 'published', 'rejected'];
   return (
     <section>
       <div className="admin-toolbar">
@@ -52,7 +52,7 @@ export function AdminContent({ kind, relogin }: { kind: ModerationKind; relogin:
             value={input}
             maxLength={100}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="课程名或内容"
+            placeholder={kind === 'feedback' ? '相关课程或反馈内容' : '课程名或内容'}
           />
           <button>搜索</button>
         </form>
@@ -151,7 +151,9 @@ function AdminContentItem({
         <strong>
           {item.kind === 'report'
             ? (reportReasons[item.reason as keyof typeof reportReasons] ?? '举报')
-            : (item.name ?? '内容记录')}
+            : item.kind === 'feedback'
+              ? (item.name || '站内反馈')
+              : (item.name ?? '内容记录')}
         </strong>
         <span>
           {item.withdrawn_at ? '作者已撤回' : (statusLabels[item.status] ?? item.status)} · 版本{' '}
@@ -189,7 +191,13 @@ function AdminContentItem({
       )}
       <form
         className="admin-action-form"
-        aria-label={item.kind === 'report' ? '处理举报' : '处理原内容'}
+        aria-label={
+          item.kind === 'report'
+            ? '处理举报'
+            : item.kind === 'feedback'
+              ? '处理站内反馈'
+              : '处理原内容'
+        }
         onSubmit={(event) => void submit(event)}
       >
         <label>

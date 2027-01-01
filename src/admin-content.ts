@@ -7,7 +7,9 @@ export function isModerationKind(value: unknown): value is ModerationKind {
   return typeof value === 'string' && Object.hasOwn(moderationKinds, value);
 }
 export const statusesFor = (kind: ModerationKind) =>
-  kind === 'report' ? ['open', 'resolved', 'dismissed'] : ['pending', 'published', 'rejected'];
+  kind === 'report' || kind === 'feedback'
+    ? ['open', 'resolved', 'dismissed']
+    : ['pending', 'published', 'rejected'];
 
 function selectContent(kind: ModerationKind) {
   const table = moderationTargets[kind].table;
@@ -15,6 +17,10 @@ function selectContent(kind: ModerationKind) {
     return `SELECT r.id,r.status,r.revision,r.details AS body,r.created_at,
     r.target_kind,r.target_id,r.reason,NULL AS name,NULL AS resourceId,NULL AS resourceKind,NULL AS withdrawn_at
     FROM content_reports r`;
+  if (kind === 'feedback')
+    return `SELECT r.id,r.status,r.revision,r.body,r.created_at,
+    r.target AS name,NULL AS resourceId,NULL AS resourceKind,NULL AS withdrawn_at
+    FROM site_feedback r`;
   const teacher = kind.startsWith('teacher'),
     resource = teacher ? 'teachers' : 'courses';
   const foreign = teacher ? 'teacher_id' : 'course_id';
@@ -63,12 +69,15 @@ export async function contentPage(
 ) {
   const where = `(?='all' OR r.status=?) AND (instr(lower(r.body),lower(?))>0 OR instr(lower(coalesce(c.name,'')),lower(?))>0)`;
   const reportWhere = `(?='all' OR r.status=?) AND instr(lower(r.details),lower(?))>0`;
+  const feedbackWhere = `(?='all' OR r.status=?) AND (instr(lower(r.body),lower(?))>0 OR instr(lower(coalesce(r.target,'')),lower(?))>0)`;
   const bindings = kind === 'report' ? [status, status, q] : [status, status, q, q];
   const active =
-    status === 'pending' && kind !== 'report'
+    status === 'pending' && kind !== 'report' && kind !== 'feedback'
       ? ` AND ${kind.endsWith('reply') ? 'p' : 'r'}.withdrawn_at IS NULL${kind.startsWith('teacher') ? '' : ' AND c.is_listed=1'}`
       : '';
-  const query = `${selectContent(kind)} WHERE ${kind === 'report' ? reportWhere : where}${active}`;
+  const whereClause =
+    kind === 'report' ? reportWhere : kind === 'feedback' ? feedbackWhere : where;
+  const query = `${selectContent(kind)} WHERE ${whereClause}${active}`;
   const [rows, count] = await db.batch([
     db.prepare(`${query} ORDER BY r.created_at,r.id LIMIT 21 OFFSET ?`).bind(...bindings, offset),
     db.prepare(`SELECT count(*) AS total FROM (${query})`).bind(...bindings),

@@ -10,6 +10,7 @@ function requestGroup(path: string, method: string): ServiceGroup {
   if (path.startsWith('/api/admin')) return 'admin';
   if (path.startsWith('/api/traffic')) return 'traffic';
   if (path.startsWith('/api/visitor')) return 'visitor';
+  if (path.startsWith('/api/feedback')) return 'interaction';
   if (/^\/api\/(courses|teachers)(\/|$)/.test(path)) {
     if (method !== 'GET') return 'interaction';
     if (/\/reviews(?:\/|$)/.test(path)) return 'reviews';

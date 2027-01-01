@@ -41,6 +41,7 @@ export function AdminOverviewPanel({ relogin }: { relogin: () => void }) {
               ['待审资料', data.content.pendingSupplements],
               ['待审评价', data.content.pendingReviews],
               ['未处理举报', data.content.openReports],
+              ['未处理反馈', data.content.openFeedback],
               ['公开课程', data.content.courses],
               ['公开评价', data.content.reviews],
             ].map(([name, value]) => (

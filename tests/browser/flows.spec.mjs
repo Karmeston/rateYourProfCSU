@@ -139,3 +139,26 @@ test('后台容量预警、清理失败与近期容量记录', async ({ page }) 
   await panel.locator('summary').click();
   await expect(panel.getByText('2026-12-31')).toBeVisible();
 });
+
+test('反馈页支持站内提交直达后台处理，并展示 GitHub 与邮箱联系方式', async ({ page, context }) => {
+  await page.goto('/#/feedback');
+  await expect(page.getByRole('link', { name: /github\.com\/Karmeston\/rateYourProfCSU\/issues/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'karmeston@gmail.com' })).toBeVisible();
+  await page.getByLabel('相关课程或页面（选填）').fill('统计数据分析');
+  await page.getByLabel('反馈内容').fill('课程信息测试反馈');
+  await button(page, '提交反馈').click();
+  await expect(page.getByText('反馈已收到，维护者会在后台查看。')).toBeVisible();
+
+  const admin = await context.newPage();
+  await admin.goto('/#/admin');
+  await admin.locator('input[type=password]').fill('browser-local-test-only');
+  await button(admin, '登录后台').click();
+  await button(admin, '站内反馈').click();
+  const item = admin.locator('.admin-items li').first();
+  await expect(item).toContainText('统计数据分析');
+  await expect(item).toContainText('课程信息测试反馈');
+  await item.locator('select').selectOption('resolve');
+  await item.locator('textarea').fill('已确认并处理');
+  await button(item, '确认处理').click();
+  await expect(admin.getByText('共 0 条记录')).toBeVisible();
+});

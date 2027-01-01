@@ -7,6 +7,7 @@ export const moderationKinds = {
   course_reply: '课程回复',
   teacher_reply: '教师回复',
   report: '举报',
+  feedback: '站内反馈',
 } as const;
 export type ModerationKind = keyof typeof moderationKinds;
 export const actionLabels = {
@@ -85,6 +86,7 @@ export type AdminOverview = {
     pendingReviews: number;
     pendingSupplements: number;
     openReports: number;
+    openFeedback: number;
   };
 };
 export type ModerationLog = {

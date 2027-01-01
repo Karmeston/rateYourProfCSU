@@ -2059,7 +2059,7 @@ select {
   justify-content: space-between;
 }
 .feedback-page {
-  max-width: 800px;
+  max-width: 680px;
 }
 .feedback-intro {
   color: var(--muted);
@@ -2068,49 +2068,89 @@ select {
   margin-top: 0.6rem;
 }
 .feedback-section {
-  margin-top: 1.75rem;
+  margin-top: 1.5rem;
 }
 .feedback-section h2 {
   font-size: 1rem;
   margin-bottom: 0.75rem;
 }
-.feedback-cards {
+.feedback-form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 0.75rem;
-}
-.feedback-card {
-  display: grid;
-  gap: 0.35rem;
-  padding: 0.95rem 1.05rem;
+  gap: 0.9rem;
+  padding: 1.15rem 1.25rem;
   background: #fff;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  text-decoration: none;
-  color: inherit;
 }
-.feedback-card:hover {
-  border-color: var(--accent);
-}
-.feedback-card strong {
-  font-size: 0.9rem;
-  color: var(--accent);
-}
-.feedback-card span {
+.feedback-form label {
+  display: grid;
+  gap: 0.4rem;
   font-size: 0.8125rem;
-  color: var(--muted);
-  line-height: 1.6;
+  color: #344b64;
 }
-.feedback-email-actions {
+.feedback-form input,
+.feedback-form textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #d0d8e0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.875rem;
+  color: inherit;
+  background: #fff;
+}
+.feedback-form textarea {
+  resize: vertical;
+  min-height: 108px;
+}
+.feedback-form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.feedback-done {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem;
-  margin-top: 0.8rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.2rem;
+  background: #f0f6f2;
+  border: 1px solid #c6dfd0;
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+  color: #1f513b;
+}
+.feedback-done p {
+  margin: 0;
+}
+.feedback-links {
+  list-style: none;
+  padding: 0;
+  margin: 0.6rem 0 0;
+  display: grid;
+  gap: 0.55rem;
+  font-size: 0.875rem;
+}
+.feedback-links li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  overflow-wrap: anywhere;
+}
+.feedback-links span {
+  color: var(--muted);
+}
+.feedback-links .text-button {
+  font-size: 0.8125rem;
 }
 @media (max-width: 560px) {
-  .feedback-email-actions a,
-  .feedback-email-actions button {
-    flex: 1 1 100%;
-    justify-content: center;
+  .feedback-form {
+    padding: 1rem;
+  }
+  .feedback-form-actions button {
+    width: 100%;
   }
 }

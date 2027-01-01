@@ -48,7 +48,7 @@ admin.get('/service', async (c) => {
 admin.get('/content', async (c) => {
   const query = c.req.queries(),
     kind = query.kind?.[0] ?? 'supplement',
-    status = query.status?.[0] ?? (kind === 'report' ? 'open' : 'pending'),
+    status = query.status?.[0] ?? (kind === 'report' || kind === 'feedback' ? 'open' : 'pending'),
     offset = query.offset?.[0] ?? '0',
     q = query.q?.[0]?.trim() ?? '';
   if (

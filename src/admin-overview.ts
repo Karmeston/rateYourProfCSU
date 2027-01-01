@@ -32,7 +32,8 @@ export async function overview(
       (SELECT count(*) FROM course_reviews r JOIN courses c ON c.id=r.course_id WHERE c.is_listed=1 AND r.status='pending' AND r.withdrawn_at IS NULL)
       +(SELECT count(*) FROM teacher_reviews WHERE status='pending' AND withdrawn_at IS NULL) AS pendingReviews,
       (SELECT count(*) FROM course_supplements s JOIN courses c ON c.id=s.course_id WHERE c.is_listed=1 AND s.status='pending' AND s.expected_files IS NULL AND s.withdrawn_at IS NULL) AS pendingSupplements,
-      (SELECT count(*) FROM content_reports WHERE status='open') AS openReports`),
+      (SELECT count(*) FROM content_reports WHERE status='open') AS openReports,
+      (SELECT count(*) FROM site_feedback WHERE status='open') AS openFeedback`),
     db.prepare(`SELECT m.*,u.bytes,
       (SELECT coalesce(sum(size_bytes),0) FROM course_supplement_files
         WHERE created_at>=? AND storage_state='ready') AS uploaded
