@@ -41,7 +41,7 @@ export function CourseCard({
           </a>
         </h2>
         {course.department !== '待核实' && <p className="metadata">{course.department}</p>}
-        {plans?.length ? <PlanSummary plans={plans} myPlan={myPlan} /> : null}
+        {course.category !== 'elective' && plans?.length ? <PlanSummary plans={plans} myPlan={myPlan} /> : null}
         <div className="card-code">
           {course.code ?? '课程代码待补充'}
           {course.id < 0 && <span className="demo-badge">演示</span>}

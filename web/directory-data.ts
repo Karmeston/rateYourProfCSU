@@ -131,8 +131,8 @@ export function useCourseRelations(id: number | undefined): CourseRelations | un
   return state && state.id === id ? state.relations : undefined;
 }
 
-// Course details without elective guidance come from the static directory, saving an API call.
-// undefined: still loading; null: use the API (not listed here, elective, or snapshot failed).
+// Listed course details come from the static directory, saving an API call.
+// undefined: still loading; null: use the API (not listed here or snapshot failed).
 export function useDirectoryCourse(id: string): DirectoryCourse | null | undefined {
   const [state, setState] = useState<{ id: string; course: DirectoryCourse | null }>();
   useEffect(() => {
@@ -141,7 +141,7 @@ export function useDirectoryCourse(id: string): DirectoryCourse | null | undefin
     void loadDirectory()
       .then((directory) => directory.byId.get(Number(id)) ?? null, () => null)
       .then((course) => {
-        if (active) setState({ id, course: course?.category === 'elective' ? null : course });
+        if (active) setState({ id, course });
       });
     return () => {
       active = false;

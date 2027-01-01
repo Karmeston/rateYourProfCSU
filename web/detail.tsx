@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { courseCategories, type CoursePage } from '../shared/catalog';
-import { ElectiveGuidance } from './elective-guidance';
+import { electiveTypes } from '../shared/electives';
 import { Icon } from './icons';
 import { Reviews } from './reviews';
 import { ErrorState } from './ui';
@@ -70,6 +70,11 @@ export function Detail({ id, from }: { id: string; from: string }) {
                     {courseCategories[course.category]}
                   </span>
                 )}
+                {course.category === 'elective' && (
+                  <span className="elective-type-label">
+                    {course.electiveType ? electiveTypes[course.electiveType] : '类别待核实'}
+                  </span>
+                )}
                 {course.id < 0 && <span className="demo-badge">虚构演示数据</span>}
               </div>
               <h1>{course.name}</h1>
@@ -113,8 +118,7 @@ export function Detail({ id, from }: { id: string; from: string }) {
               </button>
             </div>
           )}
-          <CourseRelations id={course.id} />
-          {course.category === 'elective' && <ElectiveGuidance course={course} />}
+          {course.category !== 'elective' && <CourseRelations id={course.id} />}
           <CourseSupplements id={String(course.id)} />
           <Reviews id={String(course.id)} name={course.name} />
         </>
