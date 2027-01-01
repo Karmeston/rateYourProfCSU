@@ -8,7 +8,7 @@ export async function overview(
 ): Promise<AdminOverview> {
   const today = trafficDay(now),
     start = trafficDay(now, days - 1);
-  const [daily, pages, popular, first, content] = await db.batch([
+  const [daily, pages, popular, first, content, storage, capacity] = await db.batch([
     db
       .prepare(
         'SELECT day,sum(views) AS views FROM traffic_daily WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day',
@@ -31,8 +31,15 @@ export async function overview(
       +(SELECT count(*) FROM teacher_reviews WHERE status='published' AND withdrawn_at IS NULL) AS reviews,
       (SELECT count(*) FROM course_reviews r JOIN courses c ON c.id=r.course_id WHERE c.is_listed=1 AND r.status='pending' AND r.withdrawn_at IS NULL)
       +(SELECT count(*) FROM teacher_reviews WHERE status='pending' AND withdrawn_at IS NULL) AS pendingReviews,
-      (SELECT count(*) FROM course_supplements s JOIN courses c ON c.id=s.course_id WHERE c.is_listed=1 AND s.status='pending' AND s.withdrawn_at IS NULL) AS pendingSupplements,
+      (SELECT count(*) FROM course_supplements s JOIN courses c ON c.id=s.course_id WHERE c.is_listed=1 AND s.status='pending' AND s.expected_files IS NULL AND s.withdrawn_at IS NULL) AS pendingSupplements,
       (SELECT count(*) FROM content_reports WHERE status='open') AS openReports`),
+    db.prepare(`SELECT m.*,u.bytes,
+      (SELECT coalesce(sum(size_bytes),0) FROM course_supplement_files
+        WHERE created_at>=? AND storage_state='ready') AS uploaded
+      FROM attachment_maintenance m JOIN attachment_usage u ON u.id=m.id WHERE m.id=1`)
+      .bind(new Date(today + 'T00:00:00+08:00').toISOString()),
+    db.prepare('SELECT day,bytes FROM attachment_capacity_daily WHERE day BETWEEN ? AND ? ORDER BY day')
+      .bind(trafficDay(now, 6), today),
   ]);
   const byDay = new Map(
     (daily.results as { day: string; views: number }[]).map((row) => [row.day, row.views]),
@@ -50,6 +57,10 @@ export async function overview(
     daily: series,
     pages: pages.results as AdminOverview['pages'],
     popularCourses: popular.results as AdminOverview['popularCourses'],
+    storage: {
+      ...(storage.results[0] as Omit<AdminOverview['storage'], 'capacity'>),
+      capacity: capacity.results as AdminOverview['storage']['capacity'],
+    },
     content: content.results[0] as AdminOverview['content'],
   };
 }

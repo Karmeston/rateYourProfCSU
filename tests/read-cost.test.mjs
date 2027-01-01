@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { getPlatformProxy } from 'wrangler';
+import { moderate } from '../src/moderation.ts';
 import app from '../src/index.ts';
 import { meterDatabase } from '../src/read-meter.ts';
 import { migrate } from './helpers/database.mjs';
@@ -68,7 +69,7 @@ test('按实际读取行数计费与匿名评价缓存（临时 D1）', async (t
     assert.ok(calls[1].units > 100, `charged ${calls[1].units} extra rows`);
   });
 
-  await t.test('匿名评价页命中缓存不访问数据库，本人视图不用缓存，提交后清除首页缓存', async (t) => {
+  await t.test('匿名评价页命中缓存只查版本，本人视图不用缓存，提交后清除首页缓存', async (t) => {
     const store = new Map();
     const original = Object.getOwnPropertyDescriptor(globalThis, 'caches');
     Object.defineProperty(globalThis, 'caches', {
@@ -84,15 +85,15 @@ test('按实际读取行数计费与匿名评价缓存（临时 D1）', async (t
       else delete globalThis.caches;
     });
     const env = visitorEnv(platform);
-    const offline = {
+    const versionOnly = {
       ...env,
-      DB: { prepare() { throw new Error('Unexpected database access'); }, batch() { throw new Error('Unexpected database access'); } },
+      DB: { prepare(sql) { assert.match(sql, /FROM review_cache_versions/); return DB.prepare(sql); }, batch() { throw new Error('Unexpected database access'); } },
     };
     const first = await app.request('/api/courses/3/reviews', {}, env);
     assert.equal(first.status, 200);
     const page = await first.json();
     assert.equal(page.summary.count, 0);
-    const cached = await app.request('/api/courses/3/reviews?offset=0', {}, offline);
+    const cached = await app.request('/api/courses/3/reviews?offset=0', {}, versionOnly);
     assert.equal(cached.status, 200);
     assert.equal(cached.headers.get('Cache-Control'), 'no-store');
     assert.deepEqual(await cached.json(), page);
@@ -114,5 +115,19 @@ test('按实际读取行数计费与匿名评价缓存（临时 D1）', async (t
     const fresh = await (await app.request('/api/courses/3/reviews', {}, env)).json();
     assert.equal(fresh.summary.count, 1);
     assert.equal(fresh.myReview, null);
+    const review = own.myReview.id;
+    const reply = randomUUID();
+    await DB.prepare("INSERT INTO course_review_replies(id,review_id,body) VALUES(?,?,'测试回复')")
+      .bind(reply, review).run();
+    const list = async query => (await app.request('/api/courses/3/reviews?' + query, {}, env)).json();
+    const filtered = 'sort=helpful&rating=4';
+    assert.equal((await list(filtered)).reviews[0].replyCount, 1);
+    await moderate(DB, { kind: 'course_reply', id: reply, action: 'hide', revision: 0, reason: '隐藏回复' });
+    assert.equal((await list(filtered)).reviews[0].replyCount, 0);
+    assert.equal((await list('offset=20')).summary.count, 1);
+    await moderate(DB, { kind: 'course_review', id: review, action: 'hide',
+      revision: own.myReview.revision, reason: '隐藏评价', actor: 'admin' });
+    assert.equal((await list('offset=20')).summary.count, 0);
+    assert.equal((await list(filtered)).reviews.length, 0);
   });
 });

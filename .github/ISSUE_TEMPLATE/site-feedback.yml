@@ -1,0 +1,27 @@
+name: 资料问题、Bug 或功能建议
+description: 反馈往年试题/学习资料异常、页面 Bug 或新功能建议
+title: "[站点反馈] "
+labels: ["feedback", "site"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 反馈类型
+      options:
+        - 往年试题 / 学习资料问题
+        - 页面 Bug
+        - 功能建议
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: 相关课程或页面链接（选填）
+      placeholder: 例如：#/courses/4
+  - type: textarea
+    id: details
+    attributes:
+      label: 具体说明
+      placeholder: 简述问题现象、复现方式或建议
+    validations:
+      required: true

@@ -1,0 +1,29 @@
+name: 课程缺失或信息纠错
+description: 反馈课程缺失、课号/学院有误或培养方案对不上
+title: "[课程反馈] "
+labels: ["feedback", "course-data"]
+body:
+  - type: input
+    id: course_name
+    attributes:
+      label: 课程名称
+      placeholder: 例如：统计数据分析
+    validations:
+      required: true
+  - type: input
+    id: course_code
+    attributes:
+      label: 课程代码（选填）
+      placeholder: 例如：130339Z10
+  - type: input
+    id: program
+    attributes:
+      label: 所属学院与专业（选填）
+      placeholder: 例如：数学与统计学院 / 统计学（2026版）
+  - type: textarea
+    id: details
+    attributes:
+      label: 问题描述与依据
+      placeholder: 说明哪里与实际不一致，方便核对与修正
+    validations:
+      required: true

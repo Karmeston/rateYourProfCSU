@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import {
   maxBucketTotalBytes,
-  maxSupplementFileBytes,
   maxSupplementFilesCount,
   maxSupplementTotalBytes,
   supplementKinds,
@@ -25,23 +24,30 @@ import { contextInput, objectInput, sourceUrl, textInput } from './community-inp
 import { isResourceId, isUuid } from './validation.ts';
 import { report } from './content-reports.ts';
 import {
-  detectAllowedFile,
+  AttachmentSizeError,
+  cancelUpload,
   formatSupplementFile,
   listSupplementFiles,
-  readBoundedBinary,
+  prepareAttachment,
   readFileRecord,
-  sha256Hex,
   streamSupplementFile,
 } from './supplement-files.ts';
 
 const supplements = new Hono<AppEnv>();
 const columns =
   'id,kind,body,source_url AS sourceUrl,term,teacher_name AS teacherName,exam_kind AS examKind,has_answer AS hasAnswer,created_at,updated_at';
-const ownColumns = `${columns},status,revision,withdrawn_at`;
+const ownColumns = `${columns},status,revision,withdrawn_at,expected_files`;
 const contentKeys = ['kind', 'body', 'sourceUrl', 'term', 'teacherName', 'examKind', 'hasAnswer'];
-type SupplementRow = Omit<OwnSupplement, 'hasAnswer' | 'files'> & { hasAnswer: number | null };
+type SupplementRow = Omit<OwnSupplement, 'hasAnswer' | 'files'> & { hasAnswer: number | null; expected_files?: string | null };
 const toDbHasAnswer = (value: boolean | null) => (value === null ? null : value ? 1 : 0);
 const fromDbHasAnswer = (value: number | null) => (value === null ? null : value === 1);
+
+function manifest(value: unknown) {
+  if (value === undefined) return null;
+  if (!Array.isArray(value) || value.length > maxSupplementFilesCount ||
+      !value.every(isUuid) || new Set(value).size !== value.length) return false;
+  return value.length ? JSON.stringify(value) : null;
+}
 
 function contentInput(data: Record<string, unknown>): SupplementContent | null {
   const context = contextInput(data),
@@ -80,8 +86,10 @@ function decorateSupplement(
   row: SupplementRow,
   filesBySupplement: Map<string, SupplementFile[]>,
 ): OwnSupplement {
+  const { expected_files, ...rest } = row;
   return {
-    ...row,
+    ...rest,
+    ...(expected_files ? { incomplete: true } : {}),
     hasAnswer: fromDbHasAnswer(row.hasAnswer),
     files: filesBySupplement.get(row.id) ?? [],
   };
@@ -158,14 +166,15 @@ supplements.post('/', async (c) => {
     !data ||
     !content ||
     !isUuid(data.id) ||
-    Object.keys(data).some((key) => !['id', ...contentKeys].includes(key))
+    manifest(data.fileIds) === false ||
+    Object.keys(data).some((key) => !['id', 'fileIds', ...contentKeys].includes(key))
   )
     return c.json({ error: '请填写有效的补充内容；来源链接须为HTTPS，学期和教师为选填。' }, 400);
   const limited = await limitWrite(c, 'publish');
   if (limited) return limited;
   await c.env.DB.prepare(
-    `INSERT INTO course_supplements(id,course_id,visitor_id,kind,body,source_url,term,teacher_name,exam_kind,has_answer)
-    VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`,
+    `INSERT INTO course_supplements(id,course_id,visitor_id,kind,body,source_url,term,teacher_name,exam_kind,has_answer,expected_files)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`,
   )
     .bind(
       data.id,
@@ -178,6 +187,7 @@ supplements.post('/', async (c) => {
       content.teacherName,
       content.examKind,
       toDbHasAnswer(content.hasAnswer),
+      manifest(data.fileIds),
     )
     .run();
   const storedRow = await c.env.DB.prepare(
@@ -186,7 +196,8 @@ supplements.post('/', async (c) => {
     .bind(data.id, Number(c.req.param('id')), c.get('visitorId')!)
     .first<SupplementRow>();
   const stored = storedRow ? decorateSupplement(storedRow, new Map()) : null;
-  if (!stored || !sameContent(stored, content))
+  if (!stored || !sameContent(stored, content) ||
+      (storedRow?.expected_files && storedRow.expected_files !== manifest(data.fileIds)))
     return c.json({ error: '提交编号冲突，请重新打开补充表单。' }, 409);
   return c.json(
     { received: true, id: stored.id, status: stored.status, withdrawn_at: stored.withdrawn_at },
@@ -209,9 +220,9 @@ for (const method of ['PUT', 'DELETE'] as const) {
       !Number.isSafeInteger(data.revision) ||
       (data.revision as number) < 0 ||
       Object.keys(data).some(
-        (key) => !(method === 'DELETE' ? ['revision'] : ['revision', ...contentKeys]).includes(key),
+        (key) => !(method === 'DELETE' ? ['revision'] : ['revision', 'fileIds', ...contentKeys]).includes(key),
       ) ||
-      (method === 'PUT' && !content)
+      (method === 'PUT' && (!content || manifest(data.fileIds) === false))
     )
       return c.json({ error: '补充内容或版本不正确' }, 400);
     const limited = await limitWrite(c, 'publish');
@@ -231,6 +242,7 @@ for (const method of ['PUT', 'DELETE'] as const) {
           ? current.withdrawn_at
           : content &&
             sameContent(current, content) &&
+            currentRow?.expected_files === manifest(data.fileIds) &&
             current.status === 'pending' &&
             !current.withdrawn_at)
       )
@@ -247,7 +259,7 @@ for (const method of ['PUT', 'DELETE'] as const) {
             .bind(current.id, Number(c.req.param('id')), c.get('visitorId')!, data.revision)
             .run()
         : await c.env.DB.prepare(
-            `UPDATE course_supplements SET kind=?,body=?,source_url=?,term=?,teacher_name=?,exam_kind=?,has_answer=?,
+            `UPDATE course_supplements SET kind=?,body=?,source_url=?,term=?,teacher_name=?,exam_kind=?,has_answer=?,expected_files=?,
           status='pending',withdrawn_at=NULL,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),revision=revision+1,moderation_id=NULL
           WHERE id=? AND course_id=? AND visitor_id=? AND revision=?`,
           )
@@ -259,6 +271,7 @@ for (const method of ['PUT', 'DELETE'] as const) {
               content!.teacherName,
               content!.examKind,
               toDbHasAnswer(content!.hasAnswer),
+              manifest(data.fileIds),
               current.id,
               Number(c.req.param('id')),
               c.get('visitorId')!,
@@ -303,7 +316,7 @@ supplements.post('/:supplementId/files', async (c) => {
   if (!parent) return c.json({ error: '无法为此补充资料上传附件' }, 404);
 
   const existing = await c.env.DB.prepare(
-    `SELECT id, supplement_id, course_id, visitor_id, original_name, content_type, size_bytes, created_at, deleted_at
+    `SELECT id, supplement_id, course_id, visitor_id, original_name, content_type, size_bytes, created_at, deleted_at, storage_state
     FROM course_supplement_files WHERE id=?`,
   )
     .bind(fileId)
@@ -316,6 +329,7 @@ supplements.post('/:supplementId/files', async (c) => {
       content_type: string;
       size_bytes: number;
       created_at: string;
+      storage_state: string;
       deleted_at: string | null;
     }>();
   if (existing) {
@@ -323,96 +337,96 @@ supplements.post('/:supplementId/files', async (c) => {
       existing.supplement_id === supplementId &&
       existing.course_id === courseId &&
       existing.visitor_id === visitorId &&
-      !existing.deleted_at
+      existing.storage_state === 'ready' && !existing.deleted_at
     )
       return c.json({ file: formatSupplementFile(existing), revision: parent.revision }, 200);
     return c.json({ error: '附件编号冲突，请重新选择文件上传。' }, 409);
   }
 
-  const usage = await c.env.DB.prepare(
-    `SELECT count(*) AS count, coalesce(sum(size_bytes), 0) AS bytes, coalesce(max(position), -1) AS maxPos
-    FROM course_supplement_files WHERE supplement_id=? AND deleted_at IS NULL`,
-  )
-    .bind(supplementId)
-    .first<{ count: number; bytes: number; maxPos: number }>();
-  if ((usage?.count ?? 0) >= maxSupplementFilesCount)
-    return c.json({ error: `单条补充资料最多上传 ${maxSupplementFilesCount} 个附件。` }, 400);
+  const upload = await prepareAttachment(c.req.raw, rawName);
+  if ('error' in upload) return c.json({ error: upload.error }, upload.status);
+  const { detected, size: bytes } = upload;
+  const limited = await limitFileUpload(c, bytes);
+  if (limited) {
+    await upload.cancel();
+    return limited;
+  }
 
-  const body = await readBoundedBinary(c.req.raw, maxSupplementFileBytes);
-  if ('error' in body) return c.json({ error: body.error }, body.status);
-  if ((usage?.bytes ?? 0) + body.bytes.byteLength > maxSupplementTotalBytes)
-    return c.json({ error: '单条补充资料的附件总大小不能超过 40 MB。' }, 400);
-
-  const bucketUsage = await c.env.DB.prepare(
-    'SELECT coalesce(sum(size_bytes), 0) AS bytes FROM course_supplement_files',
-  ).first<{ bytes: number }>();
-  if ((bucketUsage?.bytes ?? 0) + body.bytes.byteLength > maxBucketTotalBytes)
-    return c.json(
-      { error: '站内附件存储已接近免费容量上限，暂不支持继续上传文件，仍可分享外部资料链接。' },
-      503,
-    );
-
-  const detected = detectAllowedFile(rawName, body.bytes);
-  if (!detected)
-    return c.json(
-      {
-        error: '文件格式不受支持或文件内容与扩展名不符（支持 PDF、JPG/PNG/WebP、Word、PPT、ZIP）。',
-      },
-      400,
-    );
-
-  const limited = await limitFileUpload(c, body.bytes.byteLength);
-  if (limited) return limited;
-
-  const sha256 = await sha256Hex(body.bytes);
-  const r2Key = `courses/${courseId}/${supplementId}/${fileId}${detected.ext}`;
-  await c.env.MATERIALS_BUCKET.put(r2Key, body.bytes, {
-    httpMetadata: { contentType: detected.contentType },
-  });
-  const position = (usage?.maxPos ?? -1) + 1;
+  const r2Key = `courses/${courseId}/${supplementId}/${crypto.randomUUID()}${detected.ext}`;
+  const db = c.env.DB;
+  const bucket = c.env.MATERIALS_BUCKET;
+  // Serialize all three checks with the reservation. Pending deletes still occupy R2.
+  const reservation = await db.prepare(
+    `WITH RECURSIVE slots(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM slots WHERE n<19), active AS (
+       SELECT size_bytes, position FROM course_supplement_files
+       WHERE supplement_id=? AND deleted_at IS NULL AND storage_state!='deleting'
+     )
+     INSERT INTO course_supplement_files
+       (id,supplement_id,course_id,visitor_id,r2_key,original_name,content_type,size_bytes,sha256,position,storage_state)
+     SELECT ?,?,?,?,?,?,?,?,?,(SELECT min(n) FROM slots WHERE n NOT IN (SELECT position FROM active)),'uploading'
+     WHERE (SELECT count(*) FROM active) < ?
+       AND (SELECT coalesce(sum(size_bytes),0) FROM active) + ? <= ?
+       AND (SELECT bytes FROM attachment_usage WHERE id=1) + ? <= ?
+       AND EXISTS (SELECT 1 FROM course_supplements WHERE id=? AND withdrawn_at IS NULL
+             AND (expected_files IS NULL OR ? IN (SELECT value FROM json_each(expected_files))))
+     ON CONFLICT(id) DO NOTHING`,
+  ).bind(
+    supplementId, fileId, supplementId, courseId, visitorId, r2Key, detected.originalName,
+    detected.contentType, bytes, '0'.repeat(64), maxSupplementFilesCount, bytes, maxSupplementTotalBytes,
+    bytes, maxBucketTotalBytes, supplementId, fileId,
+  ).run();
+  if (!reservation.meta.changes) {
+    await upload.cancel();
+    const usage = await db.prepare(
+      `SELECT count(*) AS n, coalesce(sum(size_bytes),0) AS total FROM course_supplement_files
+       WHERE supplement_id=? AND deleted_at IS NULL AND storage_state!='deleting'`,
+    ).bind(supplementId).first<{ n: number; total: number }>();
+    if (usage && (usage.n >= maxSupplementFilesCount || usage.total + bytes > maxSupplementTotalBytes))
+      return c.json({ error: '单条资料最多 10 个附件，总大小不能超过 40 MB。' }, 400);
+    const conflict = await db.prepare('SELECT 1 FROM course_supplement_files WHERE id=?')
+      .bind(fileId).first();
+    if (conflict) return c.json({ error: '附件正在处理，请稍后原样重试。' }, 409);
+    return c.json({ error: '存储空间不足或资料已撤回，暂时无法上传。' }, 503);
+  }
   try {
-    await c.env.DB.batch([
-      c.env.DB.prepare(
-        `INSERT INTO course_supplement_files
-        (id, supplement_id, course_id, visitor_id, r2_key, original_name, content_type, size_bytes, sha256, position)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).bind(
-        fileId,
-        supplementId,
-        courseId,
-        visitorId,
-        r2Key,
-        detected.originalName,
-        detected.contentType,
-        body.bytes.byteLength,
-        sha256,
-        position,
-      ),
-      c.env.DB.prepare(
-        `UPDATE course_supplements
-        SET status='pending', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'), revision=revision+1, moderation_id=NULL
-        WHERE id=? AND course_id=? AND visitor_id=?`,
-      ).bind(supplementId, courseId, visitorId),
+    const sha256 = await upload.save(bucket, r2Key);
+    const [file, changed] = await db.batch([
+      db.prepare(
+        `UPDATE course_supplement_files SET storage_state='ready', sha256=?
+         WHERE r2_key=? AND storage_state='uploading'
+           AND EXISTS (SELECT 1 FROM course_supplements WHERE id=? AND withdrawn_at IS NULL
+             AND (expected_files IS NULL OR ? IN (SELECT value FROM json_each(expected_files))))
+         RETURNING id,original_name,content_type,size_bytes,created_at`,
+      ).bind(sha256, r2Key, supplementId, fileId),
+      db.prepare(
+        `UPDATE course_supplements SET status='pending', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),
+           expected_files=CASE WHEN EXISTS (
+             SELECT 1 FROM json_each(expected_files) wanted WHERE NOT EXISTS (
+               SELECT 1 FROM course_supplement_files f WHERE f.id=wanted.value
+               AND f.supplement_id=course_supplements.id AND f.deleted_at IS NULL AND f.storage_state='ready'
+             )) THEN expected_files ELSE NULL END,
+           revision=revision+1, moderation_id=NULL
+         WHERE id=? AND withdrawn_at IS NULL AND EXISTS (
+           SELECT 1 FROM course_supplement_files WHERE r2_key=? AND storage_state='ready')
+         RETURNING revision, expected_files`,
+      ).bind(supplementId, r2Key),
     ]);
+    if (!file.results.length || !changed.results.length) {
+      await cancelUpload(db, bucket, r2Key);
+      return c.json({ error: '资料状态已变化，请刷新后重试。' }, 409);
+    }
+    const saved = file.results[0] as Parameters<typeof formatSupplementFile>[0];
+    const updated = changed.results[0] as { revision: number; expected_files: string | null };
+    return c.json(
+      { file: formatSupplementFile(saved), revision: updated.revision, status: updated.expected_files ? 'uploading' : 'pending' },
+      201,
+    );
   } catch (error) {
-    await c.env.MATERIALS_BUCKET.delete(r2Key).catch(() => {});
+    await cancelUpload(db, bucket, r2Key);
+    if (error instanceof AttachmentSizeError)
+      return c.json({ error: '附件长度与声明不符，请重新选择文件。' }, 400);
     throw error;
   }
-  const saved = await c.env.DB.prepare(
-    'SELECT id, original_name, content_type, size_bytes, created_at FROM course_supplement_files WHERE id=?',
-  )
-    .bind(fileId)
-    .first<{
-      id: string;
-      original_name: string;
-      content_type: string;
-      size_bytes: number;
-      created_at: string;
-    }>();
-  return c.json(
-    { file: formatSupplementFile(saved!), revision: parent.revision + 1, status: 'pending' },
-    201,
-  );
 });
 
 supplements.delete('/:supplementId/files/:fileId', async (c) => {
@@ -428,7 +442,7 @@ supplements.delete('/:supplementId/files/:fileId', async (c) => {
     c.env.DB.prepare(
       `UPDATE course_supplement_files
       SET deleted_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-      WHERE id=? AND supplement_id=? AND course_id=? AND visitor_id=? AND deleted_at IS NULL`,
+      WHERE id=? AND supplement_id=? AND course_id=? AND visitor_id=? AND deleted_at IS NULL AND storage_state='ready'`,
     ).bind(fileId, supplementId, courseId, visitorId),
     c.env.DB.prepare(
       `UPDATE course_supplements
@@ -468,7 +482,7 @@ supplements.get('/:supplementId/files/:fileId', async (c) => {
   const isPublic = file.status === 'published' && !file.withdrawn_at;
   const isOwner = !!c.get('visitorId') && c.get('visitorId') === file.visitor_id;
   if (!isPublic && !isOwner) return c.json({ error: '附件不存在' }, 404);
-  return streamSupplementFile(c.env.MATERIALS_BUCKET, file, { download, isPublic });
+  return streamSupplementFile(c.env.MATERIALS_BUCKET, file, { request: c.req.raw, download, isPublic });
 });
 
 supplements.post('/:supplementId/reports', async (c) => {

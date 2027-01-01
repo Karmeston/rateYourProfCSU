@@ -180,3 +180,32 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.storage-panel {
+  margin: 1.75rem 0;
+}
+.storage-panel .admin-toolbar {
+  justify-content: space-between;
+  margin-bottom: 0.4rem;
+}
+.storage-panel progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.storage-warning {
+  margin-top: 0.75rem;
+  padding: 0.6rem 1rem;
+  background: #fff5df;
+  color: #783a06;
+  border-left: 3px solid #b25d0d;
+}
+.storage-warning p {
+  margin: 0.25rem 0;
+}
+.storage-panel .admin-metrics dd {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.storage-panel summary {
+  cursor: pointer;
+}

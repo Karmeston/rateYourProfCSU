@@ -1,7 +1,3 @@
-export function courseRatingsCacheUrl(requestUrl: string) {
-  return new URL('/api/courses/ratings?v=1', requestUrl).href;
-}
-
 // Recompute one course's summary from published, non-withdrawn reviews.
 // Safe and idempotent inside the same db.batch() as the review mutation.
 export function syncCourseRatingStatements(db: D1Database, courseId: number) {

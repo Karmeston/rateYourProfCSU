@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Component, type ReactNode, useMemo, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
 import { Catalog } from './catalog';
@@ -11,11 +11,28 @@ const Admin = lazy(() => import('./admin'));
 const Detail = lazy(() => import('./detail').then((module) => ({ default: module.Detail })));
 const Guide = lazy(() => import('./guide').then((module) => ({ default: module.Guide })));
 
+class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div role="alert" className="error-state">
+        <h2>页面加载失败</h2>
+        <p>请检查网络后刷新页面，或返回课程广场。</p>
+        <button type="button" onClick={() => window.location.reload()}>刷新页面</button>
+        <a href="#/">返回课程广场</a>
+      </div>
+    );
+  }
+}
+
 function App() {
   const [hash, setHash] = useState(() => window.location.hash || '#/');
   const main = useRef<HTMLElement>(null);
   const searchRequested = useRef(false);
-  const route = parseRoute(hash);
+  const route = useMemo(() => parseRoute(hash), [hash]);
   const path = hash.split('?')[0];
   useEffect(() => {
     const current = parseRoute(window.location.hash);
@@ -60,7 +77,7 @@ function App() {
   }, [path]);
   useEffect(() => {
     if (route.page !== 'detail')
-      document.title = `${route.page === 'admin' ? '管理后台' : route.page === 'guide' ? '使用指南' : '课程广场'} · rateMyProfCSU`;
+      document.title = `${route.page === 'admin' ? '管理后台' : route.page === 'guide' ? '反馈' : '课程广场'} · rateMyProfCSU`;
   }, [route.page]);
   const active = route.page === 'detail' ? 'catalog' : route.page;
   return (
@@ -93,38 +110,40 @@ function App() {
             <a href="#/" aria-current={active === 'catalog' ? 'page' : undefined}>
               课程广场
             </a>
-            <a href="#/guide" aria-current={active === 'guide' ? 'page' : undefined}>
-              使用指南
+            <a href="#/feedback" aria-current={active === 'guide' ? 'page' : undefined}>
+              反馈
             </a>
           </nav>
         </div>
       </header>
       <main id="main-content" ref={main} tabIndex={-1}>
-        <Suspense fallback={<p role="status">正在加载页面…</p>}>
-          {route.page === 'admin' ? (
-            <Admin />
-          ) : route.page === 'catalog' ? (
-            <Catalog route={route} />
-          ) : route.page === 'detail' ? (
-            <Detail key={route.id} id={route.id} from={route.from} />
-          ) : route.page === 'guide' ? (
-            <Guide />
-          ) : (
-            <EmptyState
-              title="这个页面暂时找不到"
-              action={
-                <a className="primary-button" href="#/">
-                  返回课程广场
-                </a>
-              }
-            >
-              链接可能有误，回到课程广场继续探索。
-            </EmptyState>
-          )}
-        </Suspense>
+        <PageBoundary key={route.page}>
+          <Suspense fallback={<p role="status">正在加载页面…</p>}>
+            {route.page === 'admin' ? (
+              <Admin />
+            ) : route.page === 'catalog' ? (
+              <Catalog route={route} />
+            ) : route.page === 'detail' ? (
+              <Detail key={route.id} id={route.id} from={route.from} />
+            ) : route.page === 'guide' ? (
+              <Guide />
+            ) : (
+              <EmptyState
+                title="这个页面暂时找不到"
+                action={
+                  <a className="primary-button" href="#/">
+                    返回课程广场
+                  </a>
+                }
+              >
+                链接可能有误，回到课程广场继续探索。
+              </EmptyState>
+            )}
+          </Suspense>
+        </PageBoundary>
       </main>
     </>
   );
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(<PageBoundary><App /></PageBoundary>);

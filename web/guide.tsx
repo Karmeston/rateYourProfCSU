@@ -1,107 +1,119 @@
-import { electivePlans } from '../shared/electives';
+import { useEffect, useState } from 'react';
 
 const githubProjectUrl = 'https://github.com/Karmeston/rateYourProfCSU';
+const feedbackEmail = 'karmeston@gmail.com';
+
+const issueTemplates = [
+  {
+    title: '课程缺失 / 信息纠错',
+    description: '缺课、课号或开课学院有误、培养方案对不上',
+    labels: 'feedback,course-data',
+    prefix: '[课程反馈] ',
+    body: [
+      '课程名称：',
+      '课程代码（选填）：',
+      '所属学院与专业：',
+      '问题描述与依据（如教务方案版本）：',
+    ].join('\n'),
+  },
+  {
+    title: '往年试题 / 资料反馈',
+    description: '附件无法打开、资料有误或需要移除',
+    labels: 'feedback,materials',
+    prefix: '[资料反馈] ',
+    body: ['课程名称或链接：', '问题描述：'].join('\n'),
+  },
+  {
+    title: '功能建议 / Bug 反馈',
+    description: '页面异常、体验问题或新功能建议',
+    labels: 'feedback,site',
+    prefix: '[站点反馈] ',
+    body: ['问题或建议：', '复现步骤 / 设备环境（选填）：'].join('\n'),
+  },
+] as const;
+
+function issueHref(item: (typeof issueTemplates)[number]) {
+  const params = new URLSearchParams({
+    labels: item.labels,
+    title: item.prefix,
+    body: item.body,
+  });
+  return `${githubProjectUrl}/issues/new?${params}`;
+}
+
+function mailtoHref() {
+  const params = new URLSearchParams({
+    subject: '[rateMyProfCSU反馈] ',
+    body: [
+      '问题类型（课程纠错 / 资料反馈 / Bug 或建议）：',
+      '课程名称与代码（如涉及）：',
+      '所属学院与专业（选填）：',
+      '具体说明：',
+    ].join('\n'),
+  });
+  return `mailto:${feedbackEmail}?${params.toString().replace(/\+/g, '%20')}`;
+}
 
 export function Guide() {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  async function copyEmail() {
+    try {
+      await navigator.clipboard.writeText(feedbackEmail);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
   return (
-    <div className="guide-page">
-      <h1>使用指南</h1>
-      <section className="guide-faq">
-        <details>
-          <summary>怎么按自己的专业找课？</summary>
-          <p>
-            在课程广场先选“培养学院”，再选专业或班型，系统会显示最新已收录方案的课程。只选学院时，会汇总各主修专业和班型的最新方案。辅修默认隐藏，可在“更多筛选”里打开。点开修过的课即可匿名打分；同一门课在多个方案中共用评价。还没收录的方案，可以按课程名或代码搜索。
-          </p>
-          <p>培养学院来自方案归属。“原始开课单位”是课程来源中的原字段，可能是系、教研室或教学中心，有些课程也没有标注。只想按自己的专业找课时，选培养学院即可。</p>
-        </details>
-        <details>
-          <summary>能修改或撤回自己的评价吗？</summary>
-          <p>
-            同一匿名访客对同一课程保留一条评价，可在原浏览器修改或撤回；撤回后不再公开，也不计入评分。重新发布沿用原记录，不会多计一票。被隐藏的评价修改后须重新审核。
-          </p>
-          <p>
-            身份由本站匿名Cookie识别。清除Cookie、Cookie过期或更换浏览器后，无法认领之前的评价；早期未关联访客的评价也不能自动认领。此限制按浏览器访客执行，不等于实名去重。
-          </p>
-        </details>
-        <details>
-          <summary>如何共享往年试题、补充资料或举报内容？</summary>
-          <p>
-            课程详情的“往年试题与学习资料”支持直接上传 PDF、图片（JPG/PNG/WebP）、Word、PPT 或 ZIP（单文件 ≤ 15 MB，单条最多 10 个附件），也可分享外部资料链接与备考经验；图片上传前会自动剥离 EXIF 信息。提交后经管理员审核通过即公开，评价、回复和补充资料均可举报。
-          </p>
-          <p>
-            在原浏览器展开“我提交的资料”，可查看审核进度、预览自己的附件、增删文件、修改或撤回提交；修改或追加附件后须再次审核。撤回后不再公开，管理员恢复不会覆盖作者的撤回。清除 Cookie 或更换浏览器后，无法管理原来的资料。
-          </p>
-        </details>
-        <details>
-          <summary>公选课具体需要修多少学分？</summary>
-          <p>
-            文化素质类选修的要求按专业和培养方案版本核对。目前已核实以下版本，课程详情可选择对应方案：
-          </p>
-          <ul className="guide-credit-plans">
-            {electivePlans.map((plan) => (
-              <li key={plan.id}>
-                {plan.name}：至少 {plan.total} 学分（艺术类 {plan.modules.art}、其他学科门类{' '}
-                {plan.modules.cross_discipline}）。{' '}
-                <a
-                  href={plan.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={plan.sourceLocator}
-                >
-                  官方依据 ↗
-                </a>
-              </li>
-            ))}
-          </ul>
-          <p>
-            方案版本不一定等于入学年份；强基等专项方案须单独核对。单门课程的学分见详情，是否满足某模块仍需课程认定依据。
-          </p>
-        </details>
-        <details>
-          <summary>公选课类别能说明是否计入培养方案吗？</summary>
-          <p>
-            类别用于查找课程。艺术体育类不一定满足艺术学分要求，同学院开课也不能直接判为不计学分。课程详情可选择已收录的培养方案，分模块查看认定依据；未核实的规则显示“待核实”。
-          </p>
-        </details>
-        <details>
-          <summary>评价和补充资料的草稿保存在哪里？</summary>
-          <p>
-            草稿保存在当前标签页，关闭表单后可恢复，提交成功后清除；修改草稿按原记录和版本分别保存。
-          </p>
-        </details>
-        <details>
-          <summary>评价会显示我的姓名吗？</summary>
-          <p>评价以匿名同学展示，请不要在正文中填写手机号、学号等个人信息。</p>
-        </details>
-        <details>
-          <summary>课程评分如何计算？</summary>
-          <p>
-            评分是全部已发布且未撤回评价的星级平均值。修改会更新原评分，撤回或隐藏后不计入评分。筛选、排序和赞同操作不改变总评分。
-          </p>
-        </details>
-        <details>
-          <summary>为什么有的课程没有学习资料？</summary>
-          <p>
-            该课程尚无审核通过的同学投稿。培养方案和课程大纲不作为学习资料展示；往年试卷、复习笔记等需要同学分享真实资料链接。
-          </p>
-        </details>
+    <div className="guide-page feedback-page">
+      <h1>反馈</h1>
+      <p className="feedback-intro">
+        课程缺失、信息有误、资料问题或功能建议，欢迎通过 GitHub Issue 或邮件反馈。按下方模板填写，便于快速核对与处理。
+      </p>
+      <section className="feedback-section" aria-labelledby="issue-feedback-heading">
+        <h2 id="issue-feedback-heading">GitHub Issue（推荐）</h2>
+        <div className="feedback-cards">
+          {issueTemplates.map((item) => (
+            <a
+              key={item.title}
+              className="feedback-card"
+              href={issueHref(item)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <strong>{item.title} ↗</strong>
+              <span>{item.description}</span>
+            </a>
+          ))}
+        </div>
       </section>
-      <section className="guide-feedback" aria-labelledby="feedback-heading">
-        <h2 id="feedback-heading">反馈与支持</h2>
-        <p>
-          课程资料有误、学分规则需要补充，或使用时遇到问题，欢迎通过{' '}
-          <a href={`${githubProjectUrl}/issues`} target="_blank" rel="noopener noreferrer">
-            GitHub Issue
-          </a>{' '}
-          反馈。请附课程名称或代码、适用专业与培养方案版本、问题描述和公开资料链接，方便核对。
+      <section className="feedback-section" aria-labelledby="email-feedback-heading">
+        <h2 id="email-feedback-heading">邮件反馈（无需 GitHub 账号）</h2>
+        <p className="fine-print">
+          请保留默认邮件主题前缀 <code>[rateMyProfCSU反馈]</code>，方便自动归类与及时回复。
         </p>
+        <div className="feedback-email-actions">
+          <a className="primary-button" href={mailtoHref()}>
+            发送反馈邮件
+          </a>
+          <button type="button" className="secondary-button" onClick={() => void copyEmail()}>
+            {copied ? '已复制邮箱' : `复制 ${feedbackEmail}`}
+          </button>
+        </div>
+      </section>
+      <section className="guide-feedback" aria-labelledby="project-links-heading">
+        <h2 id="project-links-heading">关于项目</h2>
         <p>
-          GitHub 项目：{' '}
+          评价与上传资料均匿名，提交后可在原浏览器修改或撤回；开源仓库：{' '}
           <a href={githubProjectUrl} target="_blank" rel="noopener noreferrer">
             Karmeston/rateYourProfCSU ↗
           </a>
         </p>
-        <p>如果这个项目对你有帮助，欢迎在 GitHub 点一个 Star，支持持续维护。</p>
       </section>
     </div>
   );

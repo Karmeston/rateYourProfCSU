@@ -48,11 +48,13 @@ export function OwnSupplementActions({
         {supplementKinds[supplement.kind]} ·{' '}
         {supplement.withdrawn_at
           ? '已撤回'
-          : supplement.status === 'published'
-            ? '已发布'
-            : supplement.status === 'pending'
-              ? '待审核'
-              : '未通过审核或已隐藏'}
+          : supplement.incomplete
+            ? '上传未完成，请修改资料后重新提交'
+            : supplement.status === 'published'
+              ? '已发布'
+              : supplement.status === 'pending'
+                ? '待审核'
+                : '未通过审核或已隐藏'}
       </strong>
       <SupplementMetaTags examKind={supplement.examKind} hasAnswer={supplement.hasAnswer} />
       <ContextLine {...supplement} />

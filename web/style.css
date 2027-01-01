@@ -2005,3 +2005,112 @@ select {
     align-items: center;
   }
 }
+
+/* Streamlined supplement modal & feedback page. */
+.review-dialog textarea.compact-textarea {
+  min-height: 72px;
+}
+.file-upload-field {
+  padding: 0.75rem 0.85rem;
+  border: 1px dashed #b9c6d4;
+  border-radius: 6px;
+  background: #f5f8fb;
+  margin-top: 0;
+}
+.supplement-extra {
+  margin-top: 0.9rem;
+}
+.supplement-extra summary {
+  font-size: 0.8125rem;
+  color: #3d5168;
+}
+.supplement-extra-fields {
+  margin-top: 0.7rem;
+  display: grid;
+  gap: 0.65rem;
+}
+.supplement-extra-fields > label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+}
+.supplement-extra-fields > label input {
+  padding: 0.65rem;
+  border: 1px solid #d8dfe5;
+  border-radius: 6px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.supplement-extra-fields .context-fields {
+  margin: 0;
+}
+.supplement-extra-fields label.checkbox-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 36px;
+  cursor: pointer;
+}
+.supplement-extra-fields label.checkbox-inline input {
+  width: auto;
+}
+.form-actions-split {
+  justify-content: space-between;
+}
+.feedback-page {
+  max-width: 800px;
+}
+.feedback-intro {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.75;
+  margin-top: 0.6rem;
+}
+.feedback-section {
+  margin-top: 1.75rem;
+}
+.feedback-section h2 {
+  font-size: 1rem;
+  margin-bottom: 0.75rem;
+}
+.feedback-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem;
+}
+.feedback-card {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.95rem 1.05rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-decoration: none;
+  color: inherit;
+}
+.feedback-card:hover {
+  border-color: var(--accent);
+}
+.feedback-card strong {
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+.feedback-card span {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.feedback-email-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.8rem;
+}
+@media (max-width: 560px) {
+  .feedback-email-actions a,
+  .feedback-email-actions button {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}

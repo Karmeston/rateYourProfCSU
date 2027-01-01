@@ -55,6 +55,22 @@ export type AdminItem = {
 };
 export type AdminQueue = { items: AdminItem[]; total: number; hasMore: boolean; offset: number };
 export type AdminOverview = {
+  storage: {
+    enabled_at: string;
+    capacity: { day: string; bytes: number }[];
+    bytes: number;
+    uploaded: number;
+    started: string | null;
+    finished: string | null;
+    last_success: string | null;
+    last_error: string | null;
+    removed: number;
+    failed: number;
+    errors: number;
+    backlog: number;
+    drift_count: number;
+    drift_bytes: number;
+  };
   days: number;
   today: string;
   views: number;

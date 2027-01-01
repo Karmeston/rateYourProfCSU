@@ -48,7 +48,7 @@ function loadImage(blob: Blob): Promise<HTMLImageElement> {
 // Re-encode uploaded photos through Canvas to strip EXIF metadata and keep high-DPI photos compact.
 export async function prepareUploadFile(file: File): Promise<{ blob: Blob; name: string }> {
   const ext = fileExtension(file.name);
-  if (!imageExtensions.has(ext) || typeof document === 'undefined') {
+  if (!imageExtensions.has(ext)) {
     return { blob: file, name: file.name };
   }
   try {
@@ -61,7 +61,7 @@ export async function prepareUploadFile(file: File): Promise<{ blob: Blob; name:
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return { blob: file, name: file.name };
+    if (!ctx) throw new Error('Canvas unavailable');
     ctx.drawImage(img, 0, 0, width, height);
     const outputMime =
       ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
@@ -69,11 +69,11 @@ export async function prepareUploadFile(file: File): Promise<{ blob: Blob; name:
     const encoded = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, outputMime, quality),
     );
-    if (encoded && encoded.size > 0 && encoded.size <= maxSupplementFileBytes) {
+    if (encoded && encoded.type === outputMime && encoded.size > 0 && encoded.size <= maxSupplementFileBytes) {
       return { blob: encoded, name: file.name };
     }
   } catch {
-    // Fall back to original bytes when Canvas encoding is unavailable.
+    // An original photo may contain GPS coordinates. Never send it as a fallback.
   }
-  return { blob: file, name: file.name };
+  throw new Error('图片去除元数据失败，请重新导出为 JPG 或 PNG 后再上传。');
 }

@@ -81,6 +81,9 @@ export async function moderate(
     ['course_reviews', 'teacher_reviews', 'course_supplements'].includes(target.table)
       ? ' AND withdrawn_at IS NULL'
       : '';
+  const attachmentClause = kind !== 'supplement' ? '' : ` AND expected_files IS NULL
+    AND NOT EXISTS (SELECT 1 FROM course_supplement_files f
+      WHERE f.supplement_id=course_supplements.id AND f.storage_state='deleting' AND f.deleted_at IS NULL)`;
   if (requestId) {
     const previous = await db
       .prepare(
@@ -117,6 +120,7 @@ export async function moderate(
     db
       .prepare(
         `UPDATE ${target.table} SET status=?,revision=revision+1,moderation_id=? WHERE id=? AND revision=?
+          ${attachmentClause}
           AND NOT EXISTS(SELECT 1 FROM moderation_actions WHERE id=?)${activeClause}`,
       )
       .bind(target.actions[action as keyof typeof target.actions], token, id, revision, token),
@@ -159,7 +163,7 @@ export async function queue(db: D1Database) {
       "SELECT id,target_kind,target_id,reason,details,revision,created_at FROM content_reports WHERE status='open' ORDER BY created_at LIMIT 50",
     ),
     db.prepare(
-      "SELECT s.id,s.course_id,c.name,s.kind,s.body,s.source_url,s.term,s.teacher_name,s.revision,s.created_at FROM course_supplements s JOIN courses c ON c.id=s.course_id WHERE s.status='pending' AND s.withdrawn_at IS NULL AND c.is_listed=1 ORDER BY s.created_at,s.id LIMIT 50",
+      "SELECT s.id,s.course_id,c.name,s.kind,s.body,s.source_url,s.term,s.teacher_name,s.revision,s.created_at FROM course_supplements s JOIN courses c ON c.id=s.course_id WHERE s.status='pending' AND s.expected_files IS NULL AND s.withdrawn_at IS NULL AND c.is_listed=1 ORDER BY s.created_at,s.id LIMIT 50",
     ),
     db.prepare(
       "SELECT r.id,r.course_id,c.name,r.rating,r.body,r.term,r.teacher_name,r.revision FROM course_reviews r JOIN courses c ON c.id=r.course_id WHERE r.status='pending' AND r.withdrawn_at IS NULL ORDER BY r.created_at,r.id LIMIT 50",

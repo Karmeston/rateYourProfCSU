@@ -256,11 +256,14 @@ test('返回课程列表保留搜索、学院、排序和页码；非法返回�
   for (const from of [
     'https://example.com',
     '#/guide',
+    '#/feedback',
     '#/courses/2',
     '#/courses?sort=bad',
     '#/saved',
   ])
     assert.equal(parseRoute(`#/courses/1?from=${encodeURIComponent(from)}`).from, '#/');
+  assert.equal(parseRoute('#/feedback').page, 'guide');
+  assert.equal(parseRoute('#/guide').page, 'guide');
   for (const hash of [
     '#/courses?sort=bad',
     '#/courses?q=a&q=b',

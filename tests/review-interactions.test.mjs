@@ -71,6 +71,10 @@ test('评价投票与单层回复（临时 D1）', async (t) => {
     const base = `/api/${kind}/1/reviews`;
     const path = `${base}/${reviewId}`;
     await t.test(`${kind} 投票可重试、切换和取消，不改变星级`, async () => {
+      const version = async () => (await DB.prepare(
+        'SELECT version FROM review_cache_versions WHERE scope=?',
+      ).bind(kind + '/1').first()).version;
+      const before = await version();
       writes.length = 0;
       const vote = async (value, browser) => {
         const response = await write(`${path}/vote`, 'PUT', { value }, browser);
@@ -83,7 +87,9 @@ test('评价投票与单层回复（临时 D1）', async (t) => {
       assert.deepEqual(await vote(1, randomUUID()), { likes: 1, dislikes: 1, myVote: 1 });
       assert.deepEqual(await vote(0), { likes: 1, dislikes: 0, myVote: 0 });
       assert.deepEqual(await vote(0), { likes: 1, dislikes: 0, myVote: 0 });
-      assert.deepEqual(writes, [1, 0, 1, 1, 1, 0]);
+      // D1 reports both the vote mutation and the version trigger. Retries write neither.
+      assert.deepEqual(writes, [2, 0, 2, 2, 2, 0]);
+      assert.equal(await version(), before + 4);
       await vote(-1);
       const data = await (await request(base, { headers: { Cookie: cookies.get(voter) } })).json();
       assert.equal(data.summary.count, 1);

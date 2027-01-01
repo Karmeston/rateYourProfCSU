@@ -31,7 +31,7 @@ function selectContent(kind: ModerationKind) {
         ? 'r.kind AS supplementKind,r.source_url AS sourceUrl,r.exam_kind AS examKind,r.has_answer AS hasAnswer'
         : 'r.rating,r.grading,r.difficulty,r.workload,r.recommended'
     }
-    FROM ${table} r JOIN ${resource} c ON c.id=r.${foreign}`;
+    FROM ${table} r JOIN ${resource} c ON c.id=r.${foreign}${kind === 'supplement' ? ' AND r.expected_files IS NULL' : ''}`;
 }
 function decorate(
   kind: ModerationKind,

@@ -74,6 +74,7 @@ export type Supplement = SupplementContent & {
   files: SupplementFile[];
 };
 export type OwnSupplement = Supplement & {
+  incomplete?: boolean;
   status: 'published' | 'pending' | 'rejected';
   revision: number;
   withdrawn_at: string | null;

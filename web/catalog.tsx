@@ -246,10 +246,10 @@ export function Catalog({ route }: { route: CatalogRoute }) {
             filtersOpen={filtersOpen}
             setFiltersOpen={setFiltersOpen}
           />
-          {ratingsLoading && <p className="fine-print" role="status">正在加载评分排序…</p>}
+          {ratingsLoading && <p className="fine-print" role="status">正在加载评分…</p>}
           {ratingsError && data && (
             <p className="fine-print" role="status">
-              评分排序暂不可用，仍可正常查课。 <button type="button" onClick={retryRatings}>重试</button>
+              {route.sort === 'rating' || route.sort === 'reviews' ? '评分排序暂不可用' : '评分暂不可用'}，仍可正常查课。 <button type="button" onClick={retryRatings}>重试</button>
             </p>
           )}
           {filtered && (

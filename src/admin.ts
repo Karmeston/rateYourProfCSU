@@ -7,8 +7,6 @@ import { isUuid } from './validation.ts';
 import { contentItem, contentPage, isModerationKind, statusesFor } from './admin-content.ts';
 import { overview } from './admin-overview.ts';
 import { moderate, ModerationError } from './moderation.ts';
-import { deletePublicCache } from './public-cache.ts';
-import { courseRatingsCacheUrl } from './course-ratings.ts';
 import { readFileRecord, streamSupplementFile } from './supplement-files.ts';
 
 const admin = new Hono<AppEnv>();
@@ -92,7 +90,7 @@ admin.get('/files/:fileId', async (c) => {
     return c.json({ error: '附件存储暂不可用，请稍后重试。' }, 503);
   const file = await readFileRecord(c.env.DB, fileId);
   if (!file || file.deleted_at) return c.json({ error: '附件不存在' }, 404);
-  return streamSupplementFile(c.env.MATERIALS_BUCKET, file, { download, isPublic: false });
+  return streamSupplementFile(c.env.MATERIALS_BUCKET, file, { request: c.req.raw, download, isPublic: false });
 });
 admin.post('/moderate', async (c) => {
   const rejected = checkAdminWrite(c);
@@ -131,7 +129,6 @@ admin.post('/moderate', async (c) => {
       requestId: data.requestId,
       actor: 'admin',
     });
-    if (data.kind === 'course_review') await deletePublicCache(courseRatingsCacheUrl(c.req.url));
     return c.json(moderated);
   } catch (error) {
     if (error instanceof ModerationError && error.code === 'conflict')

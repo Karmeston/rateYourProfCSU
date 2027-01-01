@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { getPlatformProxy } from 'wrangler';
 import app from '../src/index.ts';
-import { detectAllowedFile, pruneSupplementFiles } from '../src/supplement-files.ts';
+import { cancelUpload, detectAllowedFile, maintainAttachments, pruneSupplementFiles, reconcileAttachments } from '../src/supplement-files.ts';
 import { hashAdminPassword } from '../src/admin-password.ts';
 import { migrate } from './helpers/database.mjs';
 import { issueCookie, visitorEnv } from './helpers/visitor.mjs';
@@ -36,6 +36,9 @@ test('文件魔数与扩展名严格匹配白名单，拒绝伪造和危险类�
     detectAllowedFile('旧版课件.ppt', sampleOle)?.contentType,
     'application/vnd.ms-powerpoint',
   );
+  for (const [name, prefix, tag] of [
+    ['photo.jpg', sampleJpg, 'Exif\0\0'], ['photo.png', samplePng, 'eXIf'], ['photo.webp', sampleWebp, 'EXIF'],
+  ]) assert.equal(detectAllowedFile(name, new Uint8Array([...prefix, ...Buffer.from(tag)])), null);
   // Spoofed extension or disallowed types must fail.
   const html = new TextEncoder().encode('<html><script>alert(1)</script></html>');
   assert.equal(detectAllowedFile('fake.pdf', html), null);
@@ -100,6 +103,7 @@ test('往年试题 R2 上传、先审后发、后台预览、删除与定时清�
       body: JSON.stringify({
         id: supplementId,
         kind: 'materials',
+        fileIds: [pdfId, docxId],
         examKind: 'final',
         hasAnswer: true,
         term: '2025-1',
@@ -153,6 +157,15 @@ test('往年试题 R2 上传、先审后发、后台预览、删除与定时清�
     });
     assert.equal(upPdf.status, 201);
     const pdfPayload = await upPdf.json();
+    assert.equal(pdfPayload.status, 'uploading');
+    const partial = await DB.prepare('SELECT revision FROM course_supplements WHERE id=?').bind(supplementId).first();
+    assert.equal((await asAdmin(`/api/admin/content/supplement/${supplementId}`)).status, 404);
+    const premature = await asAdmin('/api/admin/moderate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'supplement', id: supplementId, revision: partial.revision,
+        action: 'approve', requestId: randomUUID(), reason: '未完成不能审核' }),
+    });
+    assert.equal(premature.status, 409);
     assert.equal(pdfPayload.file.id, pdfId);
     assert.equal(pdfPayload.file.originalName, '2025高等代数期末A卷.pdf');
     assert.equal(pdfPayload.file.previewable, true);
@@ -195,6 +208,21 @@ test('往年试题 R2 上传、先审后发、后台预览、删除与定时清�
     assert.equal(ownPdf.headers.get('X-Content-Type-Options'), 'nosniff');
     assert.match(ownPdf.headers.get('Content-Disposition'), /^inline;/);
     assert.deepEqual(new Uint8Array(await ownPdf.arrayBuffer()), samplePdf);
+
+    const partial = await asA(pdfUrl, { headers: { Range: 'bytes=1-3' } });
+    assert.equal(partial.status, 206);
+    assert.equal(partial.headers.get('Content-Range'), `bytes 1-3/${samplePdf.length}`);
+    assert.equal(partial.headers.get('Content-Length'), '3');
+    assert.equal(await partial.text(), 'PDF');
+    assert.equal((await asB(pdfUrl, { headers: { Range: 'bytes=1-3' } })).status, 404);
+    const invalid = await asA(pdfUrl, { headers: { Range: 'bytes=999-' } });
+    assert.equal(invalid.status, 416);
+    assert.equal(invalid.headers.get('Content-Range'), `bytes */${samplePdf.length}`);
+    const suffix = await asAdmin(`/api/admin/files/${pdfId}`, { headers: { Range: 'bytes=-4' } });
+    assert.equal(await suffix.text(), 'EOF\n');
+    const changed = await asA(pdfUrl, { headers: { Range: 'bytes=1-', 'If-Range': '"different"' } });
+    assert.equal(changed.status, 200);
+    assert.deepEqual(new Uint8Array(await changed.arrayBuffer()), samplePdf);
 
     // DOCX is always forced attachment even without ?download=1
     const ownDocx = await asA(docxUrl);
@@ -242,7 +270,7 @@ test('往年试题 R2 上传、先审后发、后台预览、删除与定时清�
     const pdfUrl = `/api/courses/1/supplements/${supplementId}/files/${pdfId}`;
     const pubPdf = await app.request(pdfUrl, {}, env);
     assert.equal(pubPdf.status, 200);
-    assert.equal(pubPdf.headers.get('Cache-Control'), 'public, max-age=86400');
+    assert.equal(pubPdf.headers.get('Cache-Control'), 'no-store');
     assert.match(pubPdf.headers.get('Content-Disposition'), /^inline;/);
 
     const forcedDownload = await app.request(`${pdfUrl}?download=1`, {}, env);
@@ -269,7 +297,7 @@ test('往年试题 R2 上传、先审后发、后台预览、删除与定时清�
     assert.equal(delDocx.status, 200);
     assert.equal((await asA(`/api/courses/1/supplements/${supplementId}/files/${docxId}`)).status, 404);
 
-    // Re-approve, then verify cron cleanup removes only >30d deleted files
+    // Re-approve, then verify cron cleanup removes only >7d deleted files
     const latest = await (await asAdmin(`/api/admin/content/supplement/${supplementId}`)).json();
     assert.equal(latest.item.files.length, 2); // pdf + png
     assert.equal(
@@ -351,39 +379,189 @@ test('往年试题 R2 上传、先审后发、后台预览、删除与定时清�
     assert.equal(uploadCall.units, 1); // samplePdf < 1 KiB -> rounds up to 1 KiB
   });
 
-  await t.test('全站存储接近 8 GiB 免费上限时硬熔断返回 503 且不写入 R2', async () => {
-    const db = {
-      batch: (stmts) => DB.batch(stmts),
-      prepare(sql) {
-        if (
-          sql.includes('FROM course_supplement_files') &&
-          sql.includes('sum(size_bytes)') &&
-          !sql.includes('WHERE')
-        ) {
-          const row = { bytes: 8 * 1024 * 1024 * 1024 };
-          return {
-            first: async () => row,
-            all: async () => ({ results: [row], meta: { rows_read: 1 } }),
-          };
-        }
-        return DB.prepare(sql);
-      },
+  const upload = (id, bindings = env) => app.request(
+    `/api/courses/1/supplements/${supplementId}/files`,
+    {
+      method: 'POST',
+      headers: { Cookie: cookieA, 'X-File-Id': id, 'X-File-Name': 'test.pdf' },
+      body: samplePdf,
+    },
+    bindings,
+  );
+  const file = (id) => DB.prepare('SELECT * FROM course_supplement_files WHERE id=?').bind(id).first();
+
+  await t.test('旧资料按最近隐藏时间保留七天，恢复后不清理', async () => {
+    await DB.prepare("UPDATE course_supplements SET updated_at='2020-01-01' WHERE id=?")
+      .bind(supplementId).run();
+    const moderate = async (action) => {
+      const { revision } = await DB.prepare('SELECT revision FROM course_supplements WHERE id=?')
+        .bind(supplementId).first();
+      const response = await asAdmin('/api/admin/moderate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'supplement', id: supplementId, action, revision,
+          reason: '审核测试', requestId: randomUUID() }),
+      });
+      assert.equal(response.status, 200);
     };
-    const fileId = randomUUID();
-    const res = await app.request(
-      `/api/courses/1/supplements/${supplementId}/files`,
-      {
-        method: 'POST',
-        headers: {
-          Cookie: cookieA,
-          'X-File-Id': fileId,
-          'X-File-Name': encodeURIComponent('超上限测试.pdf'),
-        },
-        body: samplePdf,
-      },
-      { ...env, DB: db },
-    );
-    assert.equal(res.status, 503);
-    assert.equal(await MATERIALS_BUCKET.head(`courses/1/${supplementId}/${fileId}.pdf`), null);
+    await moderate('hide');
+    assert.equal(await pruneSupplementFiles(DB, MATERIALS_BUCKET, Date.now() + 6 * 86400000), 0);
+    // Exercise a restore immediately before the cleanup claim, even after expiry.
+    const restoreFirst = { prepare(sql) {
+      const statement = DB.prepare(sql);
+      return { bind: (...args) => ({ all: async () => {
+        await moderate('restore');
+        return statement.bind(...args).all();
+      } }) };
+    }};
+    assert.equal(await pruneSupplementFiles(restoreFirst, MATERIALS_BUCKET, Date.now() + 8 * 86400000), 0);
+    assert.equal(await pruneSupplementFiles(DB, MATERIALS_BUCKET, Date.now() + 8 * 86400000), 0);
+    assert.ok(await MATERIALS_BUCKET.head((await file(pdfId)).r2_key));
+  });
+
+  await t.test('并发重试只有一次写入，提交后误触补偿不会删除文件', async () => {
+    const id = randomUUID();
+    const codes = (await Promise.all([upload(id), upload(id)])).map(r => r.status);
+    assert.equal(codes.filter(code => code === 201).length, 1);
+    assert.ok(codes.includes(409) || codes.includes(200));
+    const row = await file(id);
+    await cancelUpload(DB, MATERIALS_BUCKET, row.r2_key);
+    assert.ok(await MATERIALS_BUCKET.head(row.r2_key));
+    assert.equal((await file(id)).storage_state, 'ready');
+    assert.equal((await file(id)).position, 1); // Reuse the removed DOCX slot.
+  });
+
+  await t.test('未完成上传不可见，中断后回收预留和对象', async () => {
+    const id = randomUUID();
+    assert.equal((await upload(id)).status, 201);
+    const row = await file(id);
+    await DB.prepare("UPDATE course_supplement_files SET storage_state='uploading' WHERE id=?").bind(id).run();
+    assert.equal((await asA(`/api/courses/1/supplements/${supplementId}/files/${id}`)).status, 404);
+    assert.equal(await pruneSupplementFiles(DB, MATERIALS_BUCKET, Date.now() + 2 * 86400000), 1);
+    assert.equal(await file(id), null);
+    assert.equal(await MATERIALS_BUCKET.head(row.r2_key), null);
+  });
+
+  await t.test('单条资料余量同时约束上传中和已完成附件', async () => {
+    const fill = async (n, size) => DB.prepare(
+      `INSERT INTO course_supplement_files
+       (id,supplement_id,course_id,visitor_id,r2_key,original_name,content_type,size_bytes,sha256,storage_state)
+       SELECT ?,supplement_id,course_id,visitor_id,?,original_name,content_type,?,sha256,'uploading'
+       FROM course_supplement_files WHERE id=?`,
+    ).bind(randomUUID(), 'pending/' + n, size, pdfId).run();
+    const { total } = await DB.prepare('SELECT sum(size_bytes) AS total FROM course_supplement_files').first();
+    await fill(0, 15 * 1024 ** 2);
+    await fill(1, 15 * 1024 ** 2);
+    await fill(2, 10 * 1024 ** 2 - total - samplePdf.length);
+    const race = async () => {
+      const ids = [randomUUID(), randomUUID()];
+      const codes = (await Promise.all(ids.map(id => upload(id)))).map(r => r.status);
+      assert.deepEqual([...codes].sort(), [201, 400]);
+    };
+    await race();
+    await DB.prepare("UPDATE course_supplement_files SET size_bytes=1 WHERE storage_state='uploading'").run();
+    await fill(3, 1);
+    await fill(4, 1);
+    await race();
+    await DB.prepare("DELETE FROM course_supplement_files WHERE storage_state='uploading'").run();
+  });
+
+  await t.test('分批核对旧存储，只计入差额，不自动删除未知对象', async () => {
+    const key = 'legacy/untracked.pdf';
+    await MATERIALS_BUCKET.put(key, samplePdf);
+    const scan = async () => {
+      for (let i = 0; i < 10; i++) {
+        await reconcileAttachments(DB, MATERIALS_BUCKET, 2);
+        if (!(await DB.prepare('SELECT last_key FROM attachment_scan').first()).last_key) return;
+      }
+      assert.fail('扫描游标未重置');
+    };
+    await scan();
+    assert.ok(await MATERIALS_BUCKET.head(key));
+    const drift = () => DB.prepare('SELECT * FROM attachment_storage_drift').all();
+    assert.deepEqual((await drift()).results, [{ r2_key: key, extra_bytes: samplePdf.length }]);
+    await MATERIALS_BUCKET.delete(key);
+    await scan();
+    assert.equal((await drift()).results.length, 0);
+  });
+
+  await t.test('8 GiB 只剩一个文件的空间，并发请求只能成功一次', async () => {
+    const { total } = await DB.prepare('SELECT sum(size_bytes) AS total FROM course_supplement_files').first();
+    // Model unpruned objects with D1 metadata only, leaving exactly one PDF free.
+    await DB.prepare(
+      `WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1024)
+       INSERT INTO course_supplement_files
+       (id,supplement_id,course_id,visitor_id,r2_key,original_name,content_type,size_bytes,sha256,deleted_at)
+       SELECT printf('%036d',n),supplement_id,course_id,visitor_id,'fixture/'||n,original_name,
+         content_type,8388608-CASE WHEN n=1 THEN ? ELSE 0 END,sha256,created_at
+       FROM course_supplement_files,seq WHERE id=?`,
+    ).bind(total + samplePdf.length, pdfId).run();
+    const before = (await MATERIALS_BUCKET.list()).objects.length;
+    const codes = (await Promise.all([upload(randomUUID()), upload(randomUUID())])).map(r => r.status);
+    assert.deepEqual(codes.sort(), [201, 503]);
+    assert.equal((await MATERIALS_BUCKET.list()).objects.length, before + 1);
+    assert.equal((await DB.prepare('SELECT sum(size_bytes) AS total FROM course_supplement_files').first()).total, 2 ** 33);
+  });
+
+  await t.test('清理分批执行，剩余积压下轮继续，不影响有效附件', async () => {
+    await DB.prepare(`UPDATE course_supplement_files SET deleted_at='2000-01-01'
+      WHERE r2_key LIKE 'fixture/%'`).run();
+    const batches = [];
+    const bucket = {
+      delete: async keys => { batches.push(keys.length); await MATERIALS_BUCKET.delete(keys); },
+      list: opts => MATERIALS_BUCKET.list(opts),
+    };
+    await maintainAttachments(DB, bucket);
+    assert.deepEqual(batches, [100, 100, 100, 100]);
+    assert.equal((await DB.prepare('SELECT backlog FROM attachment_maintenance').first()).backlog, 624);
+    assert.equal(await pruneSupplementFiles(DB, bucket), 400);
+    assert.equal(await pruneSupplementFiles(DB, bucket), 224);
+    assert.ok(await MATERIALS_BUCKET.head((await file(pdfId)).r2_key));
+  });
+
+  await t.test('拒绝超过七天才删除，R2 删除失败保留记录并重试', async () => {
+    await DB.prepare("DELETE FROM course_supplement_files WHERE r2_key LIKE 'fixture/%'").run();
+    const { revision } = await DB.prepare('SELECT revision FROM course_supplements WHERE id=?')
+      .bind(supplementId).first();
+    const result = await asAdmin('/api/admin/moderate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'supplement', id: supplementId, action: 'reject', revision,
+        reason: '过期测试', requestId: randomUUID() }),
+    });
+    assert.equal(result.status, 200);
+    const future = Date.now() + 8 * 86400000;
+    const key = (await file(pdfId)).r2_key;
+    const failing = { delete: async k => {
+      if (k.includes(key)) throw new Error('simulated R2 failure');
+      return MATERIALS_BUCKET.delete(k);
+    }};
+    await maintainAttachments(DB, { ...failing, list: opts => MATERIALS_BUCKET.list(opts) }, future);
+    const maintenance = () => DB.prepare('SELECT * FROM attachment_maintenance').first();
+    const failed = await maintenance();
+    assert.ok(failed.failed > 0);
+    assert.equal(failed.backlog, failed.failed);
+    assert.equal(failed.errors, failed.failed);
+    assert.ok(failed.last_error);
+    assert.equal((await file(pdfId)).storage_state, 'deleting');
+    const afterClaim = await DB.prepare('SELECT revision FROM course_supplements WHERE id=?')
+      .bind(supplementId).first();
+    assert.ok(afterClaim.revision > revision + 1);
+    const lateRestore = await asAdmin('/api/admin/moderate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'supplement', id: supplementId, action: 'restore',
+        revision: afterClaim.revision, reason: '清理期间恢复', requestId: randomUUID() }),
+    });
+    assert.equal(lateRestore.status, 409);
+    assert.ok(await MATERIALS_BUCKET.head(key));
+    await maintainAttachments(DB, MATERIALS_BUCKET, future);
+    const recovered = await maintenance();
+    assert.equal(recovered.removed, failed.failed);
+    assert.equal(recovered.backlog, 0);
+    assert.equal(recovered.failed, 0);
+    const latest = await DB.prepare('SELECT bytes FROM attachment_capacity_daily ORDER BY day DESC LIMIT 1').first();
+    assert.equal(latest.bytes, 0);
+    assert.ok(recovered.last_success);
+    assert.equal(await MATERIALS_BUCKET.head(key), null);
+    assert.equal(await file(pdfId), null);
+    assert.equal((await DB.prepare('SELECT bytes FROM attachment_usage').first()).bytes, 0);
   });
 });

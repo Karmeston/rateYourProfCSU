@@ -7,7 +7,7 @@ import app from '../src/index.ts';
 import { meterDatabase } from '../src/read-meter.ts';
 import { moderate } from '../src/moderation.ts';
 import { contentItem, contentPage } from '../src/admin-content.ts';
-import { migrate } from './helpers/database.mjs';
+import { migrate, migrationStatements } from './helpers/database.mjs';
 import { issueCookie, visitorEnv } from './helpers/visitor.mjs';
 
 const migrationsDir = new URL('../migrations/', import.meta.url);
@@ -16,7 +16,7 @@ async function applyMigrationsUpTo(db, maxPrefix) {
   for (const name of readdirSync(migrationsDir).filter((file) => file.endsWith('.sql')).sort()) {
     if (name > maxPrefix) continue;
     const source = readFileSync(new URL(name, migrationsDir), 'utf8');
-    for (const statement of source.split(';').filter((sql) => sql.trim())) {
+    for (const statement of migrationStatements(source)) {
       await db.prepare(statement).run();
     }
   }
@@ -54,9 +54,9 @@ test('评分汇总表（P7）与多维度评价（P8）全链路验证（临时 
   ]);
 
   // Apply 0017 and 0018 migrations.
-  for (const name of ['0017_course_rating_summaries.sql', '0018_review_dimensions.sql']) {
+  for (const name of ['0017_course_rating_summaries.sql', '0018_review_dimensions.sql', '0023_review_cache_versions.sql']) {
     const source = readFileSync(new URL(name, migrationsDir), 'utf8');
-    for (const statement of source.split(';').filter((sql) => sql.trim())) {
+    for (const statement of migrationStatements(source)) {
       await DB.prepare(statement).run();
     }
   }
@@ -79,7 +79,7 @@ test('评分汇总表（P7）与多维度评价（P8）全链路验证（临时 
     const meteredEnv = { ...env, DB: meterDatabase(DB, (rows) => { rowsRead += rows; }) };
     const response = await app.request('/api/courses/ratings', {}, meteredEnv);
     assert.equal(response.status, 200);
-    assert.equal(response.headers.get('Cache-Control'), 'private, max-age=60');
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
     const data = await response.json();
     assert.deepEqual(data.ratings, [[1, 4, 1]]);
     // 80 courses in DB, but summary table only has 2 rows (course 1 & unlisted course 80).

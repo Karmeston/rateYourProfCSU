@@ -6,7 +6,7 @@ import { reviewTargets } from './review-targets.ts';
 import { isResourceId, isUuid } from './validation.ts';
 import { contextInput, dimensionsInput, objectInput, textInput } from './community-input.ts';
 import type { OwnReview, ReviewDimensionSummary } from '../shared/community.ts';
-import { writePublicCache } from './public-cache.ts';
+import { readPublicCache, writePublicCache } from './public-cache.ts';
 import { parseReviewQuery, reviewCacheKey, reviewCacheSeconds } from './review-cache.ts';
 import { syncCourseRatingStatements } from './course-ratings.ts';
 
@@ -97,6 +97,11 @@ for (const { kind, reviews: table, foreignKey, votes, replies } of reviewTargets
     const sort = parsed.sort;
     const rating = parsed.rating === null ? '' : String(parsed.rating);
     const visitorId = c.get('visitorId');
+    const key = visitorId ? null : await reviewCacheKey(c, kind, parsed);
+    if (key) {
+      const cached = await readPublicCache<unknown>(key);
+      if (cached) return c.json(cached);
+    }
     const helpful = sort === 'helpful';
     const voteCounts = (idColumn: 'r.id' | 'page.id') =>
       `(SELECT json_array(count(CASE WHEN v.value=1 THEN 1 END), count(CASE WHEN v.value=-1 THEN 1 END))
@@ -178,7 +183,7 @@ for (const { kind, reviews: table, foreignKey, votes, replies } of reviewTargets
       rating: rating ? Number(rating) : null,
       hasMore: entries.results.length > pageSize,
     };
-    if (!visitorId) await writePublicCache(reviewCacheKey(c, kind, parsed), page, reviewCacheSeconds);
+    if (key) await writePublicCache(key, page, reviewCacheSeconds);
     return c.json(page);
   });
 

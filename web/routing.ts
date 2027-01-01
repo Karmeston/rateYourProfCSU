@@ -82,7 +82,7 @@ export function parseRoute(hash: string): Route {
   const params = new URLSearchParams(query);
   if ([...params.keys()].some((key) => params.getAll(key).length !== 1))
     return { page: 'not-found' };
-  if (path === '/guide' && !query) return { page: 'guide' };
+  if ((path === '/feedback' || path === '/guide') && !query) return { page: 'guide' };
   if (path === '/admin' && !query) return { page: 'admin' };
   const detail = /^\/courses\/(-?[1-9]\d*)$/.exec(path);
   if (detail) {

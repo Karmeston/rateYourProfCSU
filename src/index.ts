@@ -6,12 +6,11 @@ import visitor, { type AppEnv } from './visitor.ts';
 import community from './community.ts';
 import admin from './admin.ts';
 import traffic, { pruneTraffic } from './traffic.ts';
-import { pruneSupplementFiles } from './supplement-files.ts';
+import { maintainAttachments } from './supplement-files.ts';
 import { protectPublicData } from './quota-guard.ts';
 import { monitorService } from './service-monitor.ts';
 import { redirectCourseAlias } from './course-aliases.ts';
 import { chargeReads } from './read-meter.ts';
-import { serveCachedReviews } from './review-cache.ts';
 export { QuotaGuard } from './quota-guard.ts';
 
 const app = new Hono<AppEnv>();
@@ -19,8 +18,6 @@ app.use('/api/*', monitorService);
 app.use('/api/*', chargeReads);
 
 app.get('/api/health', (c) => c.json({ status: 'ok' }));
-app.use('/api/courses/*', serveCachedReviews);
-app.use('/api/teachers/*', serveCachedReviews);
 app.use('/api/courses/*', protectPublicData);
 app.use('/api/teachers/*', protectPublicData);
 app.use('/api/courses/*', redirectCourseAlias);
@@ -51,7 +48,10 @@ app.notFound((c) => c.json({ error: 'Not found' }, 404));
 export default Object.assign(app, {
   scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(
-      Promise.all([pruneTraffic(env.DB), pruneSupplementFiles(env.DB, env.MATERIALS_BUCKET)]),
+      Promise.all([
+        pruneTraffic(env.DB),
+        maintainAttachments(env.DB, env.MATERIALS_BUCKET),
+      ]),
     );
   },
 });

@@ -45,7 +45,18 @@ function localCatalogUrl(route: CatalogRoute, plans: CourseCatalog['facets']['pr
 }
 
 export function useDirectory(route: CatalogRoute, myPlan: MyPlan | null = null) {
-  const snapshot = useData<DirectorySnapshot>(staticDirectoryEnabled ? snapshotUrl : null, 'default');
+  const [directory, setDirectory] = useState<LoadedDirectory | undefined>(() => cachedDirectory);
+  const [failed, setFailed] = useState(false);
+  const [attempt, retrySnapshot] = useState(0);
+  useEffect(() => {
+    if (!staticDirectoryEnabled || directory) return;
+    let active = true;
+    void loadDirectory().then(
+      value => { if (active) setDirectory(value); },
+      () => { if (active) setFailed(true); },
+    );
+    return () => { active = false; };
+  }, [attempt, directory]);
   const localFacets = useData<CourseCatalog['facets']>(
     staticDirectoryEnabled ? null : '/api/courses/facets', 'default',
   );
@@ -53,19 +64,10 @@ export function useDirectory(route: CatalogRoute, myPlan: MyPlan | null = null) 
     staticDirectoryEnabled ? null : localCatalogUrl(route, localFacets.data?.programs), 'default',
   );
   const localPlansError = route.program ? localFacets.error : undefined;
-  const ranked = route.sort === 'rating' || route.sort === 'reviews';
   const [ratingsCache] = useState<RequestCache>(nextRatingsCache);
   const ratings = useData<{ ratings: CourseRating[] }>(
     staticDirectoryEnabled ? '/api/courses/ratings' : null, ratingsCache,
   );
-  const directory = useMemo(() => {
-    if (!snapshot.data) return null;
-    try {
-      return openDirectory(snapshot.data);
-    } catch {
-      return null;
-    }
-  }, [snapshot.data]);
   const results = useMemo(
     () => directory && searchDirectory(directory, route, pageSize, ratings.data?.ratings, myPlan),
     [directory, route, ratings.data, myPlan],
@@ -76,28 +78,31 @@ export function useDirectory(route: CatalogRoute, myPlan: MyPlan | null = null) 
     facets: staticDirectoryEnabled ? directory?.facets : localFacets.data,
     planIndex: staticDirectoryEnabled ? directory?.planIndex : undefined,
     error: staticDirectoryEnabled
-      ? snapshot.error ?? (snapshot.data && !directory ? '课程目录版本暂不可用，请刷新页面。' : undefined)
+      ? (failed ? '课程目录加载失败，请重试。' : undefined)
       : localPlansError ?? local.error,
-    retry: staticDirectoryEnabled ? snapshot.retry : localPlansError ? localFacets.retry : local.retry,
+    retry: staticDirectoryEnabled ? () => { setFailed(false); retrySnapshot(n => n + 1); } : localPlansError ? localFacets.retry : local.retry,
     showRatings: !staticDirectoryEnabled || !!ratings.data,
-    ratingsLoading: staticDirectoryEnabled && ranked && !ratings.data && !ratings.error,
-    ratingsError: ranked ? ratings.error : undefined,
+    ratingsLoading: staticDirectoryEnabled && !ratings.data && !ratings.error,
+    ratingsError: ratings.error,
     retryRatings: ratings.retry,
   };
 }
 
 type LoadedDirectory = ReturnType<typeof openDirectory> & { byId: Map<number, DirectoryCourse> };
 // One parsed copy per page load; the hashed snapshot itself comes from the browser cache.
+let cachedDirectory: LoadedDirectory | undefined;
 let loadedDirectory: Promise<LoadedDirectory> | undefined;
 function loadDirectory() {
-  loadedDirectory ??= fetch(snapshotUrl, { signal: AbortSignal.timeout(20000) })
+  if (loadedDirectory) return loadedDirectory;
+  loadedDirectory = fetch(snapshotUrl, { signal: AbortSignal.timeout(20000) })
     .then((response) => {
       if (!response.ok) throw new Error('Directory unavailable');
       return response.json() as Promise<DirectorySnapshot>;
     })
     .then((snapshot) => {
       const directory = openDirectory(snapshot);
-      return { ...directory, byId: new Map(directory.courses.map((course) => [course.id, course])) };
+      cachedDirectory = { ...directory, byId: new Map(directory.courses.map((course) => [course.id, course])) };
+      return cachedDirectory;
     });
   loadedDirectory.catch(() => {
     loadedDirectory = undefined;

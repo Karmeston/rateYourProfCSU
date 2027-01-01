@@ -53,10 +53,18 @@ export function SupplementForm({
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [savedRecordId, setSavedRecordId] = useState<string | null>(null);
   const [progress, setProgress] = useState('');
+  const [extraOpen, setExtraOpen] = useState(
+    () =>
+      draft.kind !== 'materials' ||
+      !!draft.examKind ||
+      draft.hasAnswer === true ||
+      !!draft.sourceUrl ||
+      !!draft.term ||
+      !!draft.teacherName,
+  );
   const [busy, setBusy] = useState(false),
     [done, setDone] = useState(false),
-    [error, setError] = useState(''),
-    [saved, setSaved] = useState(true);
+    [error, setError] = useState('');
   const controller = useRef<AbortController | null>(null);
   const mounted = useRef(true);
   useEffect(() => {
@@ -79,9 +87,8 @@ export function SupplementForm({
       )
         sessionStorage.removeItem(storageKey);
       else sessionStorage.setItem(storageKey, JSON.stringify(draft));
-      setSaved(true);
     } catch {
-      setSaved(false);
+      /* Storage unavailable; submission still works without draft persistence. */
     }
   }, [draft, storageKey, done]);
   function update(patch: Partial<Omit<SupplementDraft, 'id'>>) {
@@ -148,6 +155,16 @@ export function SupplementForm({
     setError('');
     setProgress('');
     try {
+      const preparedFiles = new Map<string, Awaited<ReturnType<typeof prepareUploadFile>>>();
+      let bytes = existingFiles.reduce((sum, f) => sum + f.sizeBytes, 0);
+      for (const item of pendingFiles) {
+        setProgress(`正在检查附件：${item.file.name}`);
+        const prepared = await prepareUploadFile(item.file);
+        abort.signal.throwIfAborted();
+        bytes += prepared.blob.size;
+        if (bytes > maxSupplementTotalBytes) throw new Error('处理后的附件超过 40 MB，请减少文件。');
+        preparedFiles.set(item.id, prepared);
+      }
       let targetId = savedRecordId;
       if (!targetId) {
         const timeout = window.setTimeout(() => abort.abort(), 20000);
@@ -155,6 +172,7 @@ export function SupplementForm({
           const { id: requestId, ...content } = draft;
           const payload = {
             ...content,
+            fileIds: pendingFiles.map(item => item.id),
             examKind: content.kind === 'materials' ? content.examKind : null,
             hasAnswer: content.kind === 'materials' ? content.hasAnswer : null,
           };
@@ -166,6 +184,8 @@ export function SupplementForm({
           );
           targetId = own ? own.id : requestId;
           if (mounted.current) setSavedRecordId(targetId);
+          // Reopen an interrupted submission from the owner's list, not as a duplicate draft.
+          try { sessionStorage.removeItem(storageKey); } catch { /* storage optional */ }
         } finally {
           window.clearTimeout(timeout);
         }
@@ -178,7 +198,7 @@ export function SupplementForm({
           const item = remaining[0];
           if (mounted.current)
             setProgress(`正在上传附件 ${uploaded + 1} / ${total}：${item.file.name}`);
-          const prepared = await prepareUploadFile(item.file);
+          const prepared = preparedFiles.get(item.id)!;
           const timeout = window.setTimeout(() => abort.abort(), 60000);
           try {
             const result = await uploadFile<{ file: SupplementFile }>(
@@ -186,6 +206,7 @@ export function SupplementForm({
               prepared.blob,
               {
                 'X-File-Id': item.id,
+                'X-File-Size': String(prepared.blob.size),
                 'X-File-Name': encodeURIComponent(prepared.name),
                 'Content-Type': prepared.blob.type || 'application/octet-stream',
               },
@@ -227,7 +248,10 @@ export function SupplementForm({
   return (
     <CommunityDialog
       title={own ? '修改我的补充资料' : '上传试卷 / 分享学习资料'}
-      close={close}
+      close={() => {
+        if (savedRecordId && !done) received();
+        close();
+      }}
       busy={busy}
     >
       {done ? (
@@ -236,85 +260,21 @@ export function SupplementForm({
         </p>
       ) : (
         <form onSubmit={(event) => void submit(event)}>
-          <label>
-            补充类型
-            <select
-              value={draft.kind}
-              disabled={busy || !!savedRecordId}
-              onChange={(event) => {
-                update({ kind: event.target.value as keyof typeof supplementKinds });
-              }}
-            >
-              {Object.entries(supplementKinds).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {draft.kind === 'materials' && (
-            <div className="context-fields">
-              <label>
-                资料细分（选填）
-                <select
-                  value={draft.examKind ?? ''}
-                  disabled={busy || !!savedRecordId}
-                  onChange={(event) =>
-                    update({ examKind: (event.target.value || null) as ExamKind | null })
-                  }
-                >
-                  <option value="">不填写</option>
-                  {Object.entries(examKinds).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="checkbox-inline">
-                <input
-                  type="checkbox"
-                  checked={draft.hasAnswer === true}
-                  disabled={busy || !!savedRecordId}
-                  onChange={(event) => update({ hasAnswer: event.target.checked ? true : null })}
-                />
-                包含参考答案或解析
-              </label>
-            </div>
-          )}
-          <label>
-            资料说明
-            <textarea
-              value={draft.body}
-              required
-              maxLength={2000}
-              rows={4}
-              disabled={busy || !!savedRecordId}
-              onChange={(event) => {
-                update({ body: event.target.value });
-              }}
-              placeholder={
-                draft.kind === 'materials'
-                  ? '例如：2024—2025 第一学期期末 A 卷（含手写解答），或复习重点说明。'
-                  : '例如考核方式、作业安排或备考经验；信息纠错请说明需要更正的位置。'
-              }
-            />
-          </label>
           <div className="file-upload-field">
-            <label htmlFor="supplement-file-input">上传试卷或资料附件（选填）</label>
+            <label htmlFor="supplement-file-input">选择试卷或资料文件（选填）</label>
             <input
               id="supplement-file-input"
               type="file"
               multiple
               accept={supplementFileAccept}
-              disabled={busy}
+              disabled={busy || !!savedRecordId}
               onChange={(event) => {
                 addFiles(event.currentTarget.files);
                 event.currentTarget.value = '';
               }}
             />
             <p className="fine-print">
-              支持 PDF、JPG/PNG/WebP、Word、PPT、ZIP；单文件 ≤ 15 MB，最多 10 个（合计 ≤ 40 MB）。图片会自动去除 EXIF 信息。
+              PDF / 图片 / Word / PPT / ZIP，单文件 ≤ 15 MB，最多 10 个（图片自动去 EXIF）。
             </p>
             {!!existingFiles.length && (
               <SupplementFilesList
@@ -322,7 +282,7 @@ export function SupplementForm({
                 fileHref={(file, download) =>
                   `${endpoint}/${own?.id ?? savedRecordId}/files/${file.id}${download ? '?download=1' : ''}`
                 }
-                onRemove={own ? (file) => void handleRemoveExisting(file) : undefined}
+                onRemove={own && !savedRecordId && !busy ? (file) => void handleRemoveExisting(file) : undefined}
                 removingId={removingId}
               />
             )}
@@ -337,7 +297,7 @@ export function SupplementForm({
                     <button
                       type="button"
                       className="text-button"
-                      disabled={busy}
+                      disabled={busy || !!savedRecordId}
                       onClick={() =>
                         setPendingFiles((current) => current.filter((row) => row.id !== item.id))
                       }
@@ -350,31 +310,100 @@ export function SupplementForm({
             )}
           </div>
           <label>
-            外部资料链接（选填）
-            <input
-              type="url"
-              value={draft.sourceUrl}
-              maxLength={2048}
+            简短说明
+            <textarea
+              className="compact-textarea"
+              value={draft.body}
+              required
+              maxLength={2000}
+              rows={2}
               disabled={busy || !!savedRecordId}
               onChange={(event) => {
-                update({ sourceUrl: event.target.value });
+                update({ body: event.target.value });
               }}
-              placeholder="https://…"
+              placeholder="例如：2025 秋期末 A 卷（含答案），或备考经验 / 外部链接说明"
             />
           </label>
-          <ContextFields value={draft} disabled={busy || !!savedRecordId} change={update} />
-          <p className="fine-print" role="status">
-            {progress ||
-              (saved
-                ? '文字草稿保存在当前标签页；审核通过后公开。'
-                : '浏览器无法保存草稿，请保留本表单。')}
-          </p>
+          <details
+            className="review-context supplement-extra"
+            open={extraOpen}
+            onToggle={(event) => setExtraOpen(event.currentTarget.open)}
+          >
+            <summary>更多选填项（类型 / 外部链接 / 学期与教师）</summary>
+            <div className="supplement-extra-fields">
+              <div className="context-fields">
+                <label>
+                  补充类型
+                  <select
+                    value={draft.kind}
+                    disabled={busy || !!savedRecordId}
+                    onChange={(event) => {
+                      update({ kind: event.target.value as keyof typeof supplementKinds });
+                    }}
+                  >
+                    {Object.entries(supplementKinds).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {draft.kind === 'materials' && (
+                  <label>
+                    资料细分
+                    <select
+                      value={draft.examKind ?? ''}
+                      disabled={busy || !!savedRecordId}
+                      onChange={(event) =>
+                        update({ examKind: (event.target.value || null) as ExamKind | null })
+                      }
+                    >
+                      <option value="">不填写</option>
+                      {Object.entries(examKinds).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+              {draft.kind === 'materials' && (
+                <label className="checkbox-inline">
+                  <input
+                    type="checkbox"
+                    checked={draft.hasAnswer === true}
+                    disabled={busy || !!savedRecordId}
+                    onChange={(event) => update({ hasAnswer: event.target.checked ? true : null })}
+                  />
+                  包含参考答案或解析
+                </label>
+              )}
+              <label>
+                外部资料链接
+                <input
+                  type="url"
+                  value={draft.sourceUrl}
+                  maxLength={2048}
+                  disabled={busy || !!savedRecordId}
+                  onChange={(event) => {
+                    update({ sourceUrl: event.target.value });
+                  }}
+                  placeholder="https://…"
+                />
+              </label>
+              <ContextFields value={draft} disabled={busy || !!savedRecordId} change={update} />
+            </div>
+          </details>
           {error && (
             <p className="form-error" role="alert">
               {error}
             </p>
           )}
-          <div className="form-actions">
+          <div className="form-actions form-actions-split">
+            <span className="fine-print" role="status">
+              {progress || '审核通过后公开'}
+            </span>
             <button className="primary-button" disabled={busy} type="submit">
               {busy ? '正在提交…' : savedRecordId ? '重试上传剩余附件' : '提交资料'}
             </button>
