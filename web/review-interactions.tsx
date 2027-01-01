@@ -3,6 +3,7 @@ import { send, SubmissionError } from './visitor';
 import { Icon } from './icons';
 import { useData } from './use-data';
 import { ReportButton } from './community-forms';
+import { PageNumber } from './ui';
 
 type Stats = { likes: number; dislikes: number; myVote: number; replyCount: number };
 type Replies = {
@@ -12,9 +13,11 @@ type Replies = {
 };
 function ReplyPanel({
   endpoint,
+  total,
   onPosted,
 }: {
   endpoint: string;
+  total: number;
   onPosted: (count: number) => void;
 }) {
   const [offset, setOffset] = useState(0);
@@ -87,7 +90,7 @@ function ReplyPanel({
               <button disabled={!offset} onClick={() => setOffset(offset - 20)}>
                 上一页
               </button>
-              <span>第 {offset / 20 + 1} 页</span>
+              <PageNumber offset={offset} limit={20} total={total} hasMore={data.hasMore} />
               <button disabled={!data.hasMore} onClick={() => setOffset(offset + 20)}>
                 下一页
               </button>
@@ -186,6 +189,7 @@ export function ReviewInteractions({ endpoint, initial }: { endpoint: string; in
       {expanded && (
         <ReplyPanel
           endpoint={endpoint}
+          total={stats.replyCount}
           onPosted={(replyCount) => setStats((current) => ({ ...current, replyCount }))}
         />
       )}

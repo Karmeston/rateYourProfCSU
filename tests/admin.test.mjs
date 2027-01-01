@@ -265,8 +265,10 @@ test('举报可查看被举报原文并处理，列表分页与参数边界不�
   const first = await (await request('/audit', 'GET', undefined, cookie)).json();
   const second = await (await request('/audit?offset=20', 'GET', undefined, cookie)).json();
   assert.equal(first.items.length, 20);
+  assert.equal(first.total, 23);
   assert.equal(first.hasMore, true);
   assert.equal(second.items.length, 3);
+  assert.equal(second.total, 23);
   for (const path of [
     '/overview?days=365',
     '/content?kind=__proto__',

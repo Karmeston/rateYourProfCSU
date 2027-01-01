@@ -143,13 +143,17 @@ admin.get('/audit', async (c) => {
     offset = query.offset?.[0] ?? '0';
   if (!pageInput(query, ['offset']) || !/^(0|[1-9]\d*)$/.test(offset) || Number(offset) > 100000)
     return c.json({ error: '参数不合法' }, 400);
-  const rows = await c.env.DB.prepare(
-    'SELECT id,target_kind,target_id,action,reason,actor,target_revision,created_at FROM moderation_actions ORDER BY created_at DESC,id LIMIT 21 OFFSET ?',
-  )
-    .bind(Number(offset))
-    .all();
+  const [count, rows] = await Promise.all([
+    c.env.DB.prepare('SELECT count(*) AS total FROM moderation_actions').first<{ total: number }>(),
+    c.env.DB.prepare(
+      'SELECT id,target_kind,target_id,action,reason,actor,target_revision,created_at FROM moderation_actions ORDER BY created_at DESC,id LIMIT 21 OFFSET ?',
+    )
+      .bind(Number(offset))
+      .all(),
+  ]);
   return c.json({
     items: rows.results.slice(0, 20),
+    total: Number(count?.total ?? 0),
     offset: Number(offset),
     hasMore: rows.results.length > 20,
   });

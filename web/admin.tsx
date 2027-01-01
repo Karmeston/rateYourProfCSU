@@ -10,6 +10,7 @@ import { AdminRequestError, AdminFailure, adminRequest } from './admin-api';
 import { AdminOverviewPanel } from './admin-overview';
 import { AdminContent } from './admin-content';
 import { AdminService } from './admin-service';
+import { PageNumber } from './ui';
 import './admin.css';
 
 export default function Admin() {
@@ -147,9 +148,11 @@ function Login({ received }: { received: () => void }) {
 }
 function Audit({ relogin }: { relogin: () => void }) {
   const [offset, setOffset] = useState(0);
-  const { data, error, status, retry } = useData<{ items: ModerationLog[]; hasMore: boolean }>(
-    `/api/admin/audit?offset=${offset}`,
-  );
+  const { data, error, status, retry } = useData<{
+    items: ModerationLog[];
+    total: number;
+    hasMore: boolean;
+  }>(`/api/admin/audit?offset=${offset}`);
   return (
     <section>
       <div className="admin-toolbar">
@@ -183,7 +186,7 @@ function Audit({ relogin }: { relogin: () => void }) {
             <button disabled={!offset} onClick={() => setOffset(offset - 20)}>
               上一页
             </button>
-            <span>第 {offset / 20 + 1} 页</span>
+            <PageNumber offset={offset} limit={20} total={data.total} hasMore={data.hasMore} />
             <button disabled={!data.hasMore} onClick={() => setOffset(offset + 20)}>
               下一页
             </button>

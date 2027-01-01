@@ -728,6 +728,7 @@ select {
 }
 .pagination > span {
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Context panels, empty states and feedback. */

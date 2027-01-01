@@ -31,6 +31,25 @@ export function ErrorState({ message, retry }: { message: string; retry: () => v
     </div>
   );
 }
+export function PageNumber({
+  offset,
+  limit,
+  total,
+  hasMore,
+}: {
+  offset: number;
+  limit: number;
+  total: number;
+  hasMore?: boolean;
+}) {
+  const page = Math.floor(offset / limit) + 1;
+  const totalPages = Math.max(1, Math.ceil(total / limit), hasMore ? page + 1 : 1);
+  return (
+    <span aria-label={`第 ${page} 页，共 ${totalPages} 页`}>
+      {page} / {totalPages}
+    </span>
+  );
+}
 export function LoadingCards() {
   return (
     <div role="status">

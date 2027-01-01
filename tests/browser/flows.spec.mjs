@@ -84,8 +84,10 @@ test('静态目录在评分请求失败时保留分页并可重试', async ({ pa
   await button(page, '重试').click();
   expect((await retry).ok()).toBe(true);
   await expect(page.getByText(/评分排序暂不可用/)).toHaveCount(0);
+  await expect(page.locator('.pagination')).toContainText(/^上一页1 \/ \d+下一页$/);
   await page.getByRole('link', { name: '下一页' }).click();
   await expect(page).toHaveURL(/offset=24/);
+  await expect(page.locator('.pagination')).toContainText(/^上一页2 \/ \d+下一页$/);
   await page.locator('.course-list a').first().click();
   await page.getByText('返回课程列表').click();
   await expect(page).toHaveURL(/sort=rating.*offset=24/);

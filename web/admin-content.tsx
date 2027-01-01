@@ -11,6 +11,7 @@ import { useData } from './use-data';
 import { AdminFailure, AdminRequestError, adminRequest } from './admin-api';
 import { ContextLine, DimensionsLine } from './community-forms';
 import { SupplementFilesList, SupplementMetaTags } from './supplement-files-list';
+import { PageNumber } from './ui';
 
 export function AdminContent({ kind, relogin }: { kind: ModerationKind; relogin: () => void }) {
   const isQueue = kind === 'report' || kind === 'feedback';
@@ -85,7 +86,12 @@ export function AdminContent({ kind, relogin }: { kind: ModerationKind; relogin:
             <button disabled={!offset} onClick={() => setOffset(offset - 20)}>
               上一页
             </button>
-            <span>第 {offset / 20 + 1} 页</span>
+            <PageNumber
+              offset={offset}
+              limit={20}
+              total={result.data.total}
+              hasMore={result.data.hasMore}
+            />
             <button disabled={!result.data.hasMore} onClick={() => setOffset(offset + 20)}>
               下一页
             </button>

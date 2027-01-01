@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Icon } from './icons';
 import { ReviewInteractions } from './review-interactions';
-import { EmptyState, ErrorState } from './ui';
+import { EmptyState, ErrorState, PageNumber } from './ui';
 import { useData } from './use-data';
 import { ContextLine, DimensionsLine } from './community-forms';
 import {
@@ -275,7 +275,12 @@ export function Reviews({
               <button disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 20))}>
                 上一页
               </button>
-              <span>第 {offset / 20 + 1} 页</span>
+              <PageNumber
+                offset={offset}
+                limit={data.limit || 20}
+                total={data.total}
+                hasMore={data.hasMore}
+              />
               <button disabled={!data.hasMore} onClick={() => setOffset(offset + 20)}>
                 下一页
               </button>

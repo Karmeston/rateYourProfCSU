@@ -14,7 +14,7 @@ import {
   type CatalogRoute,
 } from './routing';
 import { Stars } from './stars';
-import { EmptyState, ErrorState, LoadingCards } from './ui';
+import { EmptyState, ErrorState, LoadingCards, PageNumber } from './ui';
 import { CatalogFiltersPanel } from './catalog-filters';
 import { useDirectory } from './directory-data';
 import { useMyPlan } from './my-plan';
@@ -326,7 +326,12 @@ export function Catalog({ route }: { route: CatalogRoute }) {
                     ) : (
                       <span>上一页</span>
                     )}
-                    <span>第 {Math.floor(route.offset / pageSize) + 1} 页</span>
+                    <PageNumber
+                      offset={route.offset}
+                      limit={pageSize}
+                      total={data.total}
+                      hasMore={data.hasMore}
+                    />
                     {data.hasMore ? (
                       <a href={href({ offset: route.offset + pageSize })}>下一页</a>
                     ) : (
