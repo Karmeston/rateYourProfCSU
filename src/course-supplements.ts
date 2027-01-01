@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import {
+  maxBucketTotalBytes,
   maxSupplementFileBytes,
   maxSupplementFilesCount,
   maxSupplementTotalBytes,
@@ -341,6 +342,15 @@ supplements.post('/:supplementId/files', async (c) => {
   if ('error' in body) return c.json({ error: body.error }, body.status);
   if ((usage?.bytes ?? 0) + body.bytes.byteLength > maxSupplementTotalBytes)
     return c.json({ error: '单条补充资料的附件总大小不能超过 40 MB。' }, 400);
+
+  const bucketUsage = await c.env.DB.prepare(
+    'SELECT coalesce(sum(size_bytes), 0) AS bytes FROM course_supplement_files',
+  ).first<{ bytes: number }>();
+  if ((bucketUsage?.bytes ?? 0) + body.bytes.byteLength > maxBucketTotalBytes)
+    return c.json(
+      { error: '站内附件存储已接近免费容量上限，暂不支持继续上传文件，仍可分享外部资料链接。' },
+      503,
+    );
 
   const detected = detectAllowedFile(rawName, body.bytes);
   if (!detected)

@@ -290,8 +290,8 @@ test('往年试题 R2 上传、先审后发、后台预览、删除与定时清�
       200,
     );
 
-    // Backdate deleted_at of docxId to 35 days ago and run prune
-    const oldTime = new Date(Date.now() - 35 * 86_400_000).toISOString();
+    // Backdate deleted_at of docxId to 8 days ago (> 7-day retention) and run prune
+    const oldTime = new Date(Date.now() - 8 * 86_400_000).toISOString();
     const deletedRow = await DB.prepare('SELECT r2_key FROM course_supplement_files WHERE id=?')
       .bind(docxId)
       .first();
@@ -349,5 +349,41 @@ test('往年试题 R2 上传、先审后发、后台预览、删除与定时清�
     const uploadCall = quotaCalls.find((call) => call.operation === 'upload');
     assert.ok(uploadCall);
     assert.equal(uploadCall.units, 1); // samplePdf < 1 KiB -> rounds up to 1 KiB
+  });
+
+  await t.test('全站存储接近 8 GiB 免费上限时硬熔断返回 503 且不写入 R2', async () => {
+    const db = {
+      batch: (stmts) => DB.batch(stmts),
+      prepare(sql) {
+        if (
+          sql.includes('FROM course_supplement_files') &&
+          sql.includes('sum(size_bytes)') &&
+          !sql.includes('WHERE')
+        ) {
+          const row = { bytes: 8 * 1024 * 1024 * 1024 };
+          return {
+            first: async () => row,
+            all: async () => ({ results: [row], meta: { rows_read: 1 } }),
+          };
+        }
+        return DB.prepare(sql);
+      },
+    };
+    const fileId = randomUUID();
+    const res = await app.request(
+      `/api/courses/1/supplements/${supplementId}/files`,
+      {
+        method: 'POST',
+        headers: {
+          Cookie: cookieA,
+          'X-File-Id': fileId,
+          'X-File-Name': encodeURIComponent('超上限测试.pdf'),
+        },
+        body: samplePdf,
+      },
+      { ...env, DB: db },
+    );
+    assert.equal(res.status, 503);
+    assert.equal(await MATERIALS_BUCKET.head(`courses/1/${supplementId}/${fileId}.pdf`), null);
   });
 });

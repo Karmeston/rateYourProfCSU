@@ -221,14 +221,14 @@ export async function streamSupplementFile(
   return new Response(object.body, { status: 200, headers });
 }
 
-// Daily cron cleanup: physically remove R2 objects for files deleted, rejected, or withdrawn > 30 days ago.
+// Daily cron cleanup: physically remove R2 objects for files deleted, rejected, or withdrawn > 7 days ago.
 export async function pruneSupplementFiles(
   db: D1Database,
   bucket: R2Bucket | undefined,
   now = Date.now(),
 ) {
   if (!bucket) return 0;
-  const cutoff = new Date(now - 30 * 86_400_000).toISOString();
+  const cutoff = new Date(now - 7 * 86_400_000).toISOString();
   const stale = await db
     .prepare(
       `SELECT f.id, f.r2_key
@@ -238,7 +238,7 @@ export async function pruneSupplementFiles(
          OR (s.withdrawn_at IS NOT NULL AND s.withdrawn_at < ?)
          OR (s.status = 'rejected' AND coalesce(s.updated_at, s.created_at) < ?)
       ORDER BY f.created_at ASC
-      LIMIT 50`,
+      LIMIT 100`,
     )
     .bind(cutoff, cutoff, cutoff)
     .all<{ id: string; r2_key: string }>();

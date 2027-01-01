@@ -14,8 +14,8 @@ const budgets = {
   content: { daily: 2_300_000, network: 575_000 },
   interaction: { daily: 40_000, network: 2_400 },
   traffic: { daily: 12_000, network: 480 },
-  // Upload budget is tracked in KiB: 200 MiB daily global, 60 MiB daily per network.
-  upload: { daily: 204_800, network: 61_440 },
+  // Upload budget is tracked in KiB: 100 MiB daily global, 30 MiB daily per network.
+  upload: { daily: 102_400, network: 30_720 },
 } as const;
 
 const costs = {

@@ -16,6 +16,8 @@ export type ExamKind = keyof typeof examKinds;
 export const maxSupplementFileBytes = 15 * 1024 * 1024;
 export const maxSupplementFilesCount = 10;
 export const maxSupplementTotalBytes = 40 * 1024 * 1024;
+// Hard ceiling below Cloudflare R2's 10 GB/month free storage tier (counts all unpruned R2 objects).
+export const maxBucketTotalBytes = 8 * 1024 * 1024 * 1024;
 export const supplementFileAccept =
   '.pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.ppt,.pptx,.zip';
 export const inlinePreviewMimeTypes = new Set([
