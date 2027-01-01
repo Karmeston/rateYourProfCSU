@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { academicPlanLabel, normalizeName } from './prepare-academic-catalog.mjs';
 import { canonicalCourseCode } from '../shared/course-aliases.ts';
+import { isMinorProgram, latestPlanYear } from '../shared/course-directory.ts';
 
 const withoutCollege = '归属未标注';
 const normalizeCollege = (name) => name.trim().replace(/\(([^()]*)\)/g, '（$1）');
@@ -60,28 +61,55 @@ export function readPublicDirectory(db, { plans = [], official = [] } = {}) {
     addOwner(program, year, college, [id]);
   }
   const officialOwners = new Map();
-  for (const { name, department } of official) {
+  const activeOfficialPrograms = new Set();
+  for (const { name, department, notes } of official) {
     const key = normalizeName(name);
     const owners = officialOwners.get(key) ?? new Set();
     owners.add(normalizeCollege(department));
     officialOwners.set(key, owners);
+    if (!/停招|停止招生/.test(notes ?? '')) activeOfficialPrograms.add(key);
   }
   const colleges = new Map();
   for (const [program, years] of programs) {
-    for (const [year, ids] of years) {
-      const owners = ownerRows.get(JSON.stringify([program, year]));
-      const officialMatches = officialOwners.get(normalizeName(program));
-      const fallback = officialMatches?.size === 1 ? [...officialMatches][0] : withoutCollege;
-      const entries = owners?.size ? [...owners] : [[fallback, new Set()]];
-      for (const [college, knownIds] of entries) {
-        const overrides = entries.length > 1 ? ids.filter((id) => knownIds.has(id)) : null;
-        if (overrides?.length === 0) continue;
-        const group = colleges.get(college) ?? new Map();
-        const versions = group.get(program) ?? [];
-        versions.push(overrides ? [year, overrides] : [year]);
-        group.set(program, versions);
-        colleges.set(college, group);
+    const latest = latestPlanYear(years.keys());
+    if (latest === undefined) continue;
+    const ids = years.get(latest);
+    const owners = ownerRows.get(JSON.stringify([program, latest]));
+    const officialMatches = officialOwners.get(normalizeName(program));
+    const fallback = officialMatches?.size === 1 ? [...officialMatches][0] : withoutCollege;
+    const entries = owners?.size ? [...owners] : [[fallback, new Set()]];
+    for (const [college, knownIds] of entries) {
+      const overrides = entries.length > 1 ? ids.filter((id) => knownIds.has(id)) : null;
+      if (overrides?.length === 0) continue;
+      const group = colleges.get(college) ?? new Map();
+      group.set(program, [overrides ? [latest, overrides] : [latest]]);
+      colleges.set(college, group);
+    }
+  }
+  // When a college has newer major plans (e.g. 2026), drop superseded/stopped older classes and majors,
+  // keeping only active official majors that have no newer plan yet.
+  if (official.length) {
+    for (const [college, group] of colleges) {
+      const latestYears = [...group.entries()]
+        .filter(([program]) => !isMinorProgram(program))
+        .map(([, versions]) => versions[0][0]);
+      const collegeLatest = latestPlanYear(latestYears);
+      if (typeof collegeLatest !== 'number') continue;
+      for (const [program, versions] of [...group.entries()]) {
+        const year = versions[0][0];
+        if (year === collegeLatest) continue;
+        if (!isMinorProgram(program) && activeOfficialPrograms.has(normalizeName(program))) continue;
+        group.delete(program);
       }
+      if (!group.size) colleges.delete(college);
+    }
+  }
+  const keptPrograms = new Map();
+  for (const group of colleges.values()) {
+    for (const [program, versions] of group) {
+      const year = versions[0][0];
+      if (!keptPrograms.has(program)) keptPrograms.set(program, new Map());
+      keptPrograms.get(program).set(year, programs.get(program).get(year));
     }
   }
   return {
@@ -89,7 +117,7 @@ export function readPublicDirectory(db, { plans = [], official = [] } = {}) {
     departments,
     courses: courses.map(({ id, name, code, department, category, electiveType }) =>
       [id, name, code, departmentIndices.get(department), category, electiveType]),
-    programs: [...programs].map(([program, years]) => [program, [...years]]),
+    programs: [...keptPrograms].map(([program, years]) => [program, [...years]]),
     colleges: [...colleges].sort(([a], [b]) => a.localeCompare(b, 'zh-CN'))
       .map(([college, members]) => [college, [...members]]),
   };

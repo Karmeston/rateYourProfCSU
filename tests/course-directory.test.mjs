@@ -154,3 +154,37 @@ test('公开快照过滤隐藏课程，不包含来源记录和用户内容', (t
   const directory = openDirectory(snapshot);
   assert.equal(searchDirectory(directory, { ...defaultFilters, program: '数学', q: 'math-a' }, 24).total, 1);
 });
+
+test('迁移 0020 补齐数统院 7 门无代码课并保留既有评价，静态目录只保留最新方案', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const migrations = new URL('../migrations/', import.meta.url);
+  const backfill = '0020_backfill_seed_math_course_codes.sql';
+  const apply = (file) => db.exec(readFileSync(new URL(file, migrations), 'utf8'));
+  for (const file of readdirSync(migrations).filter((entry) => entry.endsWith('.sql') && entry < backfill).sort())
+    apply(file);
+  db.exec(`INSERT INTO courses(id,name,code,department,category,is_listed) VALUES
+    (1,'多元统计分析',NULL,'待核实','major',1),
+    (2,'复变函数',NULL,'待核实','major',1),
+    (3,'随机过程',NULL,'待核实','major',1),
+    (4,'统计数据分析',NULL,'待核实','major',1),
+    (6,'统计机器学习基础',NULL,'待核实','major',1),
+    (7,'回归分析',NULL,'待核实','major',1),
+    (10,'贝叶斯统计',NULL,'待核实','major',1);
+    INSERT INTO course_reviews(id,course_id,rating,body,status) VALUES ('rev-2',2,5,'保留评价','published');`);
+  apply(backfill);
+  const statCourse = db.prepare('SELECT id,code,department FROM courses WHERE id=4').get();
+  assert.deepEqual({ ...statCourse }, { id: 4, code: '130339Z10', department: '数学与统计学院' });
+  assert.equal(db.prepare("SELECT course_id FROM course_reviews WHERE id='rev-2'").get().course_id, 2);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM course_catalog_records WHERE course_id=4 AND program='统计学' AND source_year=2026").get().n, 1);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM courses WHERE code IN ('160229Z10','160231Z10')").get().n, 2);
+
+  // Real generated snapshot assertions
+  const real = JSON.parse(readFileSync(new URL('../data/course-data/public-directory.json', import.meta.url), 'utf8'));
+  assert.equal(real.courses.filter(([, , code]) => !code).length, 0);
+  const dir = openDirectory(real);
+  const mathCollege = dir.facets.colleges.find((item) => item.name === '数学与统计学院');
+  assert.ok(!mathCollege.programs.some((item) => item.name === '数学物理类'));
+  const statCourses = searchDirectory(dir, { ...defaultFilters, college: '数学与统计学院', program: '统计学' }, 100).courses;
+  assert.ok(statCourses.some((item) => item.id === 4 && item.code === '130339Z10' && item.name === '统计数据分析'));
+});

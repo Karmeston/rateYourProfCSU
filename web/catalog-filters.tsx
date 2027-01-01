@@ -6,7 +6,7 @@ import {
   type CourseCatalog,
 } from '../shared/catalog';
 import { electiveTypes, type ElectiveTypeFilter } from '../shared/electives';
-import { isMinorProgram, planLabel, type MyPlan } from '../shared/course-directory';
+import { isMinorProgram, latestPlanYear, planLabel, type MyPlan } from '../shared/course-directory';
 import { catalogHref, type CatalogRoute, type CatalogFilters } from './routing';
 
 export function CatalogFiltersPanel({
@@ -45,6 +45,13 @@ export function CatalogFiltersPanel({
   const visiblePrograms = programs.filter(
     (item) => showMinor || item.name === route.program || !isMinorProgram(item.name),
   );
+  const collegeLatestYear = route.college
+    ? latestPlanYear(
+        programs
+          .filter((item) => !isMinorProgram(item.name))
+          .map((item) => latestPlanYear(item.years) ?? null),
+      )
+    : undefined;
   const hasMinorOptions =
     route.category !== 'elective' &&
     (!!route.college || !colleges.length) &&
@@ -107,9 +114,21 @@ export function CatalogFiltersPanel({
                 {route.program && !programs.some((item) => item.name === route.program) && (
                   <option>{route.program}</option>
                 )}
-                {visiblePrograms.map((item) => (
-                  <option key={item.name} value={item.name}>{item.name}</option>
-                ))}
+                {visiblePrograms.map((item) => {
+                  const year = latestPlanYear(item.years);
+                  const suffix =
+                    typeof year === 'number' &&
+                    typeof collegeLatestYear === 'number' &&
+                    year < collegeLatestYear
+                      ? `（${year}版）`
+                      : '';
+                  return (
+                    <option key={item.name} value={item.name}>
+                      {item.name}
+                      {suffix}
+                    </option>
+                  );
+                })}
               </select>
             </label>
           )}
