@@ -16,9 +16,7 @@ async function applyMigrationsUpTo(db, maxPrefix) {
   for (const name of readdirSync(migrationsDir).filter((file) => file.endsWith('.sql')).sort()) {
     if (name > maxPrefix) continue;
     const source = readFileSync(new URL(name, migrationsDir), 'utf8');
-    for (const statement of migrationStatements(source)) {
-      await db.prepare(statement).run();
-    }
+    await db.batch(migrationStatements(source).map(sql => db.prepare(sql)));
   }
 }
 

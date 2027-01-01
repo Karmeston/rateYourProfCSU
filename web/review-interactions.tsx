@@ -1,3 +1,4 @@
+import { communityPageSize, type ReviewStats, type ReplyPage } from '../shared/community';
 import { useEffect, useRef, useState } from 'react';
 import { send, SubmissionError } from './visitor';
 import { Icon } from './icons';
@@ -5,12 +6,6 @@ import { useData } from './use-data';
 import { ReportButton } from './community-forms';
 import { PageNumber } from './ui';
 
-type Stats = { likes: number; dislikes: number; myVote: number; replyCount: number };
-type Replies = {
-  replies: { id: string; body: string; created_at: string }[];
-  offset: number;
-  hasMore: boolean;
-};
 function ReplyPanel({
   endpoint,
   total,
@@ -21,7 +16,7 @@ function ReplyPanel({
   onPosted: (count: number) => void;
 }) {
   const [offset, setOffset] = useState(0);
-  const { data, error, retry } = useData<Replies>(`${endpoint}/replies?offset=${offset}`);
+  const { data, error, retry } = useData<ReplyPage>(`${endpoint}/replies?offset=${offset}`);
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState('');
@@ -41,7 +36,7 @@ function ReplyPanel({
       onPosted(result.replyCount);
       setBody('');
       requestId.current = crypto.randomUUID();
-      setOffset(Math.floor(Math.max(0, result.replyCount - 1) / 20) * 20);
+      setOffset(Math.floor(Math.max(0, result.replyCount - 1) / communityPageSize) * communityPageSize);
       retry();
       setMessage('回复已发布。');
     } catch (cause) {
@@ -87,11 +82,11 @@ function ReplyPanel({
           )}
           {(offset > 0 || data.hasMore) && (
             <nav className="pagination" aria-label="回复分页">
-              <button disabled={!offset} onClick={() => setOffset(offset - 20)}>
+              <button disabled={!offset} onClick={() => setOffset(offset - communityPageSize)}>
                 上一页
               </button>
-              <PageNumber offset={offset} limit={20} total={total} hasMore={data.hasMore} />
-              <button disabled={!data.hasMore} onClick={() => setOffset(offset + 20)}>
+              <PageNumber offset={offset} limit={communityPageSize} total={total} hasMore={data.hasMore} />
+              <button disabled={!data.hasMore} onClick={() => setOffset(offset + communityPageSize)}>
                 下一页
               </button>
             </nav>
@@ -131,7 +126,7 @@ function ReplyPanel({
   );
 }
 
-export function ReviewInteractions({ endpoint, initial }: { endpoint: string; initial: Stats }) {
+export function ReviewInteractions({ endpoint, initial }: { endpoint: string; initial: ReviewStats }) {
   const [stats, setStats] = useState(initial);
   const [expanded, setExpanded] = useState(false);
   const [sending, setSending] = useState(false);
@@ -153,7 +148,7 @@ export function ReviewInteractions({ endpoint, initial }: { endpoint: string; in
     setSending(true);
     setError('');
     try {
-      const result = await send<Omit<Stats, 'replyCount'>>(`${endpoint}/vote`, 'PUT', {
+      const result = await send<Omit<ReviewStats, 'replyCount'>>(`${endpoint}/vote`, 'PUT', {
         value: stats.myVote === value ? 0 : value,
       });
       setStats((current) => ({ ...current, ...result }));

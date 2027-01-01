@@ -8,7 +8,8 @@ import { isUuid } from './validation.ts';
 import { contentItem, contentPage, isModerationKind, statusesFor } from './admin-content.ts';
 import { overview } from './admin-overview.ts';
 import { moderate, ModerationError } from './moderation.ts';
-import { readFileRecord, streamSupplementFile } from './supplement-files.ts';
+import { readFileRecord } from './attachments/records.ts';
+import { streamSupplementFile } from './attachments/download.ts';
 
 const admin = new Hono<AppEnv>();
 admin.use('*', async (c, next) => {

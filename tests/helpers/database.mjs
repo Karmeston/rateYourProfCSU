@@ -10,8 +10,8 @@ export function migrationStatements(source) {
 export async function migrate(db) {
   for (const name of readdirSync(migrations).filter((name) => name.endsWith('.sql')).sort()) {
     const source = readFileSync(new URL(name, migrations), 'utf8');
-    for (const statement of migrationStatements(source)) {
-      await db.prepare(statement).run();
-    }
+    // One RPC and one transaction per migration, even for large schema fixtures.
+    const statements = migrationStatements(source).map(sql => db.prepare(sql));
+    if (statements.length) await db.batch(statements);
   }
 }

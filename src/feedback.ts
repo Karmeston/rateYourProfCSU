@@ -2,15 +2,9 @@ import { Hono } from 'hono';
 import { readBody } from './request-body.ts';
 import { objectInput, textInput } from './community-input.ts';
 import { isUuid } from './validation.ts';
-import { checkWriteRequest, limitWrite, readVisitor, requireVisitor, type AppEnv } from './visitor.ts';
+import { checkWriteRequest, limitWrite, requireVisitor, type AppEnv } from './visitor.ts';
 
 const feedback = new Hono<AppEnv>();
-
-feedback.use('*', async (c, next) => {
-  c.header('Cache-Control', 'no-store');
-  c.set('visitorId', await readVisitor(c));
-  await next();
-});
 
 feedback.post('/', async (c) => {
   const rejected = checkWriteRequest(c) ?? requireVisitor(c);

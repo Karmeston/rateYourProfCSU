@@ -1,0 +1,66 @@
+/* Context panels, empty states and feedback. */
+.empty-state,
+.error-state {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  padding: 3rem 1.25rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.empty-state > svg,
+.empty-state > .empty-icon,
+.error-state > svg {
+  color: #7c96ae;
+  margin-bottom: 1rem;
+}
+.empty-state h2,
+.error-state h2 {
+  font-size: 1.05rem;
+}
+.empty-state p,
+.error-state p {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  max-width: 380px;
+  margin-top: 0.5rem;
+}
+.empty-state > a,
+.empty-state > button,
+.error-state button {
+  margin-top: 1.3rem;
+}
+.skeleton {
+  background: #edf0f2;
+  border-radius: 4px;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+.skeleton-card {
+  min-height: 208px;
+  padding-top: 1.3rem;
+}
+.skeleton-badge {
+  width: 55px;
+  height: 20px;
+}
+.skeleton-title {
+  width: 70%;
+  height: 22px;
+  margin: 1.1rem 0 0.8rem;
+}
+.skeleton-line {
+  width: 45%;
+  height: 13px;
+}
+.skeleton-footer {
+  height: 30px;
+  width: 90%;
+  margin-top: 1.5rem;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}

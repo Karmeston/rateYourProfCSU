@@ -12,11 +12,10 @@ import {
 } from '../shared/community';
 import { CommunityDialog, ContextFields } from './community-forms';
 import { readSupplementDraft, type SupplementDraft } from './supplement-draft';
-import { prepareUploadFile, validateSelectedFile } from './file-prepare';
+import { prepareQueue, uploadQueue, type PendingFile } from './supplement-upload';
+import { validateSelectedFile } from './file-prepare';
 import { SupplementFilesList } from './supplement-files-list';
-import { removeFile, send, uploadFile } from './visitor';
-
-type PendingFile = { id: string; file: File };
+import { removeFile, send } from './visitor';
 
 export function SupplementForm({
   endpoint,
@@ -155,16 +154,7 @@ export function SupplementForm({
     setError('');
     setProgress('');
     try {
-      const preparedFiles = new Map<string, Awaited<ReturnType<typeof prepareUploadFile>>>();
-      let bytes = existingFiles.reduce((sum, f) => sum + f.sizeBytes, 0);
-      for (const item of pendingFiles) {
-        setProgress(`正在检查附件：${item.file.name}`);
-        const prepared = await prepareUploadFile(item.file);
-        abort.signal.throwIfAborted();
-        bytes += prepared.blob.size;
-        if (bytes > maxSupplementTotalBytes) throw new Error('处理后的附件超过 40 MB，请减少文件。');
-        preparedFiles.set(item.id, prepared);
-      }
+      const queue = await prepareQueue(pendingFiles, existingFiles, abort.signal, setProgress);
       let targetId = savedRecordId;
       if (!targetId) {
         const timeout = window.setTimeout(() => abort.abort(), 20000);
@@ -190,41 +180,11 @@ export function SupplementForm({
           window.clearTimeout(timeout);
         }
       }
-      if (pendingFiles.length) {
-        const remaining = [...pendingFiles];
-        const total = remaining.length;
-        let uploaded = 0;
-        while (remaining.length) {
-          const item = remaining[0];
-          if (mounted.current)
-            setProgress(`正在上传附件 ${uploaded + 1} / ${total}：${item.file.name}`);
-          const prepared = preparedFiles.get(item.id)!;
-          const timeout = window.setTimeout(() => abort.abort(), 60000);
-          try {
-            const result = await uploadFile<{ file: SupplementFile }>(
-              `${endpoint}/${targetId}/files`,
-              prepared.blob,
-              {
-                'X-File-Id': item.id,
-                'X-File-Size': String(prepared.blob.size),
-                'X-File-Name': encodeURIComponent(prepared.name),
-                'Content-Type': prepared.blob.type || 'application/octet-stream',
-              },
-              abort.signal,
-            );
-            remaining.shift();
-            uploaded++;
-            if (mounted.current) {
-              setPendingFiles([...remaining]);
-              setExistingFiles((current) =>
-                current.some((f) => f.id === result.file.id) ? current : [...current, result.file],
-              );
-            }
-          } finally {
-            window.clearTimeout(timeout);
-          }
-        }
-      }
+      await uploadQueue(`${endpoint}/${targetId}/files`, queue, abort, setProgress, file => {
+        if (!mounted.current) return;
+        setPendingFiles(current => current.filter(item => item.id !== file.id));
+        setExistingFiles(current => current.some(f => f.id === file.id) ? current : [...current, file]);
+      });
       if (!mounted.current) return;
       setDone(true);
       setProgress('');
@@ -247,7 +207,7 @@ export function SupplementForm({
   }
   return (
     <CommunityDialog
-      title={own ? '修改我的补充资料' : '上传试卷 / 分享学习资料'}
+      title={own ? '修改资料' : '上传资料'}
       close={() => {
         if (savedRecordId && !done) received();
         close();
@@ -256,12 +216,12 @@ export function SupplementForm({
     >
       {done ? (
         <p role="status">
-          资料已提交，审核通过后公开。<button onClick={close}>完成</button>
+          已提交，审核后公开。<button onClick={close}>完成</button>
         </p>
       ) : (
         <form onSubmit={(event) => void submit(event)}>
           <div className="file-upload-field">
-            <label htmlFor="supplement-file-input">选择试卷或资料文件（选填）</label>
+            <label htmlFor="supplement-file-input">文件（选填）</label>
             <input
               id="supplement-file-input"
               type="file"
@@ -273,9 +233,7 @@ export function SupplementForm({
                 event.currentTarget.value = '';
               }}
             />
-            <p className="fine-print">
-              PDF / 图片 / Word / PPT / ZIP，单文件 ≤ 15 MB，最多 10 个（图片自动去 EXIF）。
-            </p>
+            <p className="fine-print">PDF / 图片 / Office / ZIP，≤ 15 MB</p>
             {!!existingFiles.length && (
               <SupplementFilesList
                 files={existingFiles}
@@ -310,7 +268,7 @@ export function SupplementForm({
             )}
           </div>
           <label>
-            简短说明
+            说明
             <textarea
               className="compact-textarea"
               value={draft.body}
@@ -321,7 +279,7 @@ export function SupplementForm({
               onChange={(event) => {
                 update({ body: event.target.value });
               }}
-              placeholder="例如：2025 秋期末 A 卷（含答案），或备考经验 / 外部链接说明"
+              placeholder="如：2025 秋期末 A 卷（含答案）"
             />
           </label>
           <details
@@ -329,7 +287,7 @@ export function SupplementForm({
             open={extraOpen}
             onToggle={(event) => setExtraOpen(event.currentTarget.open)}
           >
-            <summary>更多选填项（类型 / 外部链接 / 学期与教师）</summary>
+            <summary>更多选填</summary>
             <div className="supplement-extra-fields">
               <div className="context-fields">
                 <label>
@@ -402,7 +360,7 @@ export function SupplementForm({
           )}
           <div className="form-actions form-actions-split">
             <span className="fine-print" role="status">
-              {progress || '审核通过后公开'}
+              {progress || '审核后公开'}
             </span>
             <button className="primary-button" disabled={busy} type="submit">
               {busy ? '正在提交…' : savedRecordId ? '重试上传剩余附件' : '提交资料'}

@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import type {
   Course,
+  CoursePage,
+  CourseDetail,
   CourseCatalog,
   CourseCatalogPage,
   CourseSort,
@@ -300,7 +302,10 @@ catalog.get('/:id', async (c) => {
     compact ? Promise.resolve(undefined) : readCourseMaterials(c.env.DB, course.id),
   ]);
   c.header('Cache-Control', 'private, max-age=60');
-  return c.json({ course: { ...course, elective, ...(materials ? { materials } : {}) } });
+  const page: CoursePage = { ...course, elective };
+  if (!materials) return c.json({ course: page });
+  const detail: CourseDetail = { ...page, materials };
+  return c.json({ course: detail });
 });
 
 export default catalog;

@@ -1,7 +1,7 @@
 import { moderationKinds, type AdminItem, type ModerationKind } from '../shared/admin.ts';
 import type { SupplementFile } from '../shared/community.ts';
 import { moderationTargets } from './moderation.ts';
-import { listSupplementFiles } from './supplement-files.ts';
+import { listSupplementFiles } from './attachments/records.ts';
 
 export function isModerationKind(value: unknown): value is ModerationKind {
   return typeof value === 'string' && Object.hasOwn(moderationKinds, value);

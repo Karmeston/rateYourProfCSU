@@ -1,10 +1,11 @@
+import './styles/feedback.css';
 import { useEffect, useRef, useState } from 'react';
 import { SubmissionError, send } from './visitor';
 
 const githubIssuesUrl = 'https://github.com/Karmeston/rateYourProfCSU/issues';
 const feedbackEmail = 'karmeston@gmail.com';
 
-export function Guide() {
+export default function Feedback() {
   const [target, setTarget] = useState('');
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
@@ -70,7 +71,7 @@ export function Guide() {
   }
 
   return (
-    <div className="guide-page feedback-page">
+    <div className="feedback-page">
       <h1>反馈</h1>
       <p className="feedback-intro">
         课程缺失、信息有误、资料问题或站点建议，可直接在下方提交（直达维护后台），也可通过 GitHub 或邮件联系。
@@ -134,7 +135,7 @@ export function Guide() {
         )}
       </section>
 
-      <section className="guide-feedback" aria-labelledby="other-channels-heading">
+      <section className="feedback-channels" aria-labelledby="other-channels-heading">
         <h2 id="other-channels-heading">其他方式</h2>
         <ul className="feedback-links">
           <li>

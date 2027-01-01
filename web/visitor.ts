@@ -27,62 +27,38 @@ function ensureVisitor() {
   return establishing;
 }
 
+async function write<T>(url: string, init: RequestInit, signal: AbortSignal): Promise<T> {
+  signal.throwIfAborted();
+  await ensureVisitor();
+  signal.throwIfAborted();
+  const response = await fetch(url, { ...init, credentials: 'same-origin', cache: 'no-store', signal });
+  // Preserve the caller's draft ID if the browser refuses the visitor cookie.
+  if (!response.ok) throw await failure(response);
+  return (await response.json()) as T;
+}
+
 export async function send<T>(
   url: string,
   method: 'POST' | 'PUT' | 'DELETE',
   body: unknown,
   signal: AbortSignal = AbortSignal.timeout(20000),
 ): Promise<T> {
-  signal.throwIfAborted();
-  await ensureVisitor();
-  signal.throwIfAborted();
-  const response = await fetch(url, {
+  return write(url, {
     method,
-    credentials: 'same-origin',
-    cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    signal,
-  });
-  // Do not issue repeatedly if the browser blocks Cookie storage. Keep the original draft ID.
-  if (!response.ok) throw await failure(response);
-  return (await response.json()) as T;
+  }, signal);
 }
 
-export async function uploadFile<T>(
+export function uploadFile<T>(
   url: string,
   file: Blob,
   headers: Record<string, string>,
   signal: AbortSignal = AbortSignal.timeout(60000),
 ): Promise<T> {
-  signal.throwIfAborted();
-  await ensureVisitor();
-  signal.throwIfAborted();
-  const response = await fetch(url, {
-    method: 'POST',
-    credentials: 'same-origin',
-    cache: 'no-store',
-    headers,
-    body: file,
-    signal,
-  });
-  if (!response.ok) throw await failure(response);
-  return (await response.json()) as T;
+  return write(url, { method: 'POST', headers, body: file }, signal);
 }
 
-export async function removeFile<T>(
-  url: string,
-  signal: AbortSignal = AbortSignal.timeout(20000),
-): Promise<T> {
-  signal.throwIfAborted();
-  await ensureVisitor();
-  signal.throwIfAborted();
-  const response = await fetch(url, {
-    method: 'DELETE',
-    credentials: 'same-origin',
-    cache: 'no-store',
-    signal,
-  });
-  if (!response.ok) throw await failure(response);
-  return (await response.json()) as T;
+export function removeFile(url: string, signal: AbortSignal = AbortSignal.timeout(20000)) {
+  return write<{ removed: true }>(url, { method: 'DELETE' }, signal);
 }

@@ -1,13 +1,11 @@
 import { Hono } from 'hono';
 import courseCatalog from './course-catalog.ts';
 import teacherCatalog from './teacher-catalog.ts';
-import reviews from './reviews.ts';
 import visitor, { type AppEnv } from './visitor.ts';
 import community from './community.ts';
-import feedback from './feedback.ts';
 import admin from './admin.ts';
 import traffic, { pruneTraffic } from './traffic.ts';
-import { maintainAttachments } from './supplement-files.ts';
+import { maintainAttachments } from './attachments/maintenance.ts';
 import { protectPublicData } from './quota-guard.ts';
 import { monitorService } from './service-monitor.ts';
 import { redirectCourseAlias } from './course-aliases.ts';
@@ -24,11 +22,9 @@ app.use('/api/teachers/*', protectPublicData);
 app.use('/api/courses/*', redirectCourseAlias);
 app.route('/api/admin', admin);
 app.route('/api/traffic', traffic);
-app.route('/api/feedback', feedback);
 app.route('/api/courses', courseCatalog);
 app.route('/api/teachers', teacherCatalog);
 app.route('/api', visitor);
-app.route('/api', reviews);
 app.route('/api', community);
 
 app.onError((error, c) => {

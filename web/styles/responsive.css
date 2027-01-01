@@ -1,0 +1,275 @@
+@media (max-width: 1000px) {
+  .catalog-filter-fields,
+  .catalog-filter-fields:has(> label:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .catalog-filter-fields label:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .header-inner {
+    gap: 1.5rem;
+  }
+  .primary-nav {
+    margin-left: auto;
+  }
+  .rating-summary {
+    gap: 1rem;
+    padding: 1.25rem;
+  }
+  .rating-score {
+    min-width: 100px;
+  }
+}
+@media (max-width: 800px) {
+  .detail-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+@media (max-width: 560px) {
+  .header-inner {
+    min-height: 0;
+    padding: 0.4rem 1.1rem;
+    gap: 0.5rem;
+  }
+  .brand {
+    font-size: 1.15rem;
+  }
+  .brand small {
+    display: none;
+  }
+  .primary-nav {
+    margin-left: auto;
+    gap: 0.1rem;
+  }
+  .primary-nav a {
+    min-height: 44px;
+    padding: 0.5rem 0.6rem;
+    font-size: 0.8125rem;
+  }
+  /* Category tabs and the toggle share a row; the fields open beneath them. */
+  .catalog-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .catalog-filters .category-filter {
+    flex: 1 1 auto;
+  }
+  .filters-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 42px;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid #d4dbe2;
+    border-radius: 5px;
+    background: #fff;
+    color: #283950;
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+  }
+  .filters-toggle[aria-expanded='true'] {
+    background: #e8edf1;
+  }
+  .catalog-filter-panel {
+    flex-basis: 100%;
+  }
+  .catalog-filters:not(.filters-open) .catalog-filter-panel {
+    display: none;
+  }
+  .review-invite {
+    padding: 0.6rem 0.8rem;
+  }
+  .review-invite p {
+    flex: 1 1 8rem;
+  }
+  .review-invite span {
+    display: none;
+  }
+  main {
+    padding: 0 1.1rem 2.5rem;
+  }
+  .search {
+    padding-left: 0.75rem;
+    gap: 0.5rem;
+    margin-top: 1.3rem;
+  }
+  .search input {
+    font-size: 0.75rem;
+  }
+  .search > svg {
+    width: 18px;
+  }
+  .search kbd {
+    display: none;
+  }
+  .search .primary-button {
+    padding-inline: 0.8rem;
+    min-height: 44px;
+    font-size: 0.75rem;
+  }
+  .search .primary-button svg {
+    display: none;
+  }
+  .section-heading > div:first-child {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+  .view-toggle button {
+    width: 38px;
+    height: 36px;
+  }
+  .category-filter a {
+    min-height: 42px;
+    padding-inline: 0.9rem;
+  }
+  select {
+    min-height: 42px;
+  }
+  .filter-chips a {
+    min-height: 36px;
+  }
+  .course-grid {
+    grid-template-columns: 1fr;
+  }
+  .course-card {
+    padding-top: 0.75rem;
+  }
+  .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .course-card h2 {
+    font-size: 1.05rem;
+  }
+  .card-content {
+    padding-bottom: 0.85rem;
+  }
+  .course-list:not(.course-grid) .course-card {
+    grid-template-columns: minmax(0, 1fr) 95px;
+    padding: 0.7rem 1rem;
+  }
+  /* Without a score the footer adds no signal in phone rows, so drop it and use the full width. */
+  .course-list:not(.course-grid) .course-card:has(.card-footer.placeholder),
+  .course-list:not(.course-grid) .course-card:has(.card-footer.unrated-footer) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .course-list:not(.course-grid) .card-footer.placeholder,
+  .course-list:not(.course-grid) .card-footer.unrated-footer {
+    display: none;
+  }
+  .course-list:not(.course-grid) {
+    gap: 0.6rem;
+  }
+  /* The type badge sits in the row's corner instead of taking a line of its own. */
+  .course-list:not(.course-grid) .course-card:has(.card-footer.placeholder) .card-top,
+  .course-list:not(.course-grid) .course-card:has(.card-footer.unrated-footer) .card-top {
+    position: absolute;
+    top: 0.7rem;
+    right: 1rem;
+  }
+  .course-list:not(.course-grid) .card-content {
+    padding-bottom: 0;
+  }
+  .course-list:not(.course-grid) .course-card:has(.card-footer.placeholder) h2,
+  .course-list:not(.course-grid) .course-card:has(.card-footer.unrated-footer) h2 {
+    margin-block: 0 0.2rem;
+    padding-right: 4.5rem;
+  }
+  .course-list:not(.course-grid) .card-footer > svg {
+    display: none;
+  }
+  .course-list:not(.course-grid) .catalog-rating {
+    gap: 0.4rem;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+  }
+  .course-list:not(.course-grid) .unrated {
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+    gap: 0.2rem;
+  }
+  .catalog-page .catalog-intro {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.9rem 0;
+  }
+  .catalog-page .catalog-intro .search {
+    flex: none;
+  }
+  .catalog-intro h1,
+  .feedback-page h1 {
+    font-size: 1.4rem;
+  }
+  .catalog-bottom {
+    margin-bottom: 0.5rem;
+  }
+  .detail-page {
+    padding-top: 1.5rem;
+  }
+  .detail-heading {
+    padding-bottom: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .detail-actions {
+    width: 100%;
+  }
+  .detail-actions button {
+    flex: 1;
+  }
+  .rating-summary {
+    gap: 1rem;
+    padding: 1.1rem;
+  }
+  .rating-score {
+    min-width: 100px;
+  }
+  .rating-score strong {
+    font-size: 2.8rem;
+  }
+  .rating-row {
+    min-height: 32px;
+    margin: 0;
+  }
+  .review-list > li {
+    padding: 1rem;
+  }
+  .review-actions button {
+    min-height: 40px;
+    padding-inline: 0.7rem;
+  }
+  .reviews-heading h2 {
+    font-size: 1.1rem;
+  }
+  .review-dialog {
+    padding: 1.3rem;
+    width: calc(100% - 1.5rem);
+    max-height: calc(100dvh - 1.5rem);
+  }
+  .dialog-heading h2 {
+    font-size: 1.15rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.results-title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.detail-page {
+  max-width: 960px;
+  margin-inline: auto;
+}

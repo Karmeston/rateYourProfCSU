@@ -32,7 +32,7 @@ SELECT coalesce((SELECT sum(size_bytes) FROM course_supplement_files), 0)
 - 新版表单在创建或修改资料时用 `fileIds` 声明本次需要上传的文件。最后一份就绪后，同一批数据库写入将 `expected_files` 置空，投稿进入审核队列。中断时可直接重试，关闭后从“我提交的资料”修改并重新选择缺失的文件。旧客户端未声明清单时仍按单次提交处理。
 - 容量从 `attachment_usage` 读取。触发器随附件和对账差额更新，正常情况下上方的 `reserved_bytes` 和 `accounted_bytes` 相等。只有核查时才需要全表汇总。
 - 评价、回复、投票的实际变更会在同一事务中更新版本号。匿名列表与评分汇总按版本读边缘缓存，每次先进行一次 D1 索引查询。旧缓存按原有时限过期，浏览器端不缓存评分汇总。
-- 本地运行 `npm run test:e2e` 验证两种构建模式。测试使用临时 D1 和 R2，监听本机 41917、41918 端口。在没有默认路径 Chrome 的环境中先运行 `npx playwright install chromium`。
+- 本地运行 `npm run test:e2e` 验证两种构建模式。测试使用临时 D1 和 R2，端口由 `playwright.config.mjs` 自动选择。在没有默认路径 Chrome 的环境中先运行 `npx playwright install chromium`。
 
 ## 存储运行状态
 
@@ -44,7 +44,7 @@ SELECT coalesce((SELECT sum(size_bytes) FROM course_supplement_files), 0)
 
 ## 本地验收
 
-`npm run test:e2e` 使用两种编译产物。41917 使用临时 D1 示例课测试投稿、审核和后台。41918 加载生产模式静态快照，测试普通排序、评分排序、分页、目录重试及分包加载失败。两种模式的接口均连接临时数据库，不读取线上记录。仅验证生产目录时运行 `npm run test:e2e -- --grep "静态目录|生产目录|目录下载"`。
+`npm run test:e2e` 使用两种编译产物。本地模式使用临时 D1 示例课测试投稿、审核和后台。生产模式加载静态快照，测试普通排序、评分排序、分页、目录重试及分包加载失败。两种模式的接口均连接临时数据库，不读取线上记录。仅验证生产目录时运行 `npm run test:e2e -- --grep "静态目录|生产目录|目录下载"`。
 
 ## 回退
 

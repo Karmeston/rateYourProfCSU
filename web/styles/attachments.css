@@ -1,0 +1,159 @@
+/* Past exams & study material attachments. */
+.supplements-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 0.85rem;
+}
+.supplements-heading h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+.supplement-item-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  margin-top: 0.5rem;
+}
+.supplement-item-footer .text-button {
+  margin-left: 0;
+}
+.supplement-files {
+  list-style: none;
+  padding: 0;
+  margin: 0.65rem 0 0.35rem;
+  display: grid;
+  gap: 0.45rem;
+}
+.supplement-files li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  padding: 0.55rem 0.75rem;
+  background: #f4f7fa;
+  border: 1px solid #dde4ec;
+  border-radius: 6px;
+}
+.supplement-file-info {
+  min-width: 0;
+  flex: 1 1 180px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+}
+.supplement-file-name {
+  font-size: 0.8125rem;
+  color: #1f2e40;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.supplement-file-info small {
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.supplement-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  flex-shrink: 0;
+}
+.supplement-file-actions a,
+.supplement-file-actions button,
+.supplement-files .text-button {
+  margin-left: 0;
+  font-size: 0.8125rem;
+}
+.file-upload-field {
+  margin-top: 0.85rem;
+  display: grid;
+  gap: 0.45rem;
+}
+.file-upload-field > label {
+  font-size: 0.8125rem;
+}
+.file-upload-field input[type='file'] {
+  font-size: 0.8125rem;
+  max-width: 100%;
+}
+.context-fields label.checkbox-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  cursor: pointer;
+}
+.context-fields label.checkbox-inline input {
+  width: auto;
+}
+@media (max-width: 560px) {
+  .supplements-heading button {
+    width: 100%;
+  }
+  .supplement-file-actions a,
+  .supplement-file-actions button {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* Supplement modal. */
+.review-dialog textarea.compact-textarea {
+  min-height: 72px;
+}
+.file-upload-field {
+  padding: 0.75rem 0.85rem;
+  border: 1px dashed #b9c6d4;
+  border-radius: 6px;
+  background: #f5f8fb;
+  margin-top: 0;
+}
+.supplement-extra {
+  margin-top: 0.9rem;
+}
+.supplement-extra summary {
+  font-size: 0.8125rem;
+  color: #3d5168;
+}
+.supplement-extra-fields {
+  margin-top: 0.7rem;
+  display: grid;
+  gap: 0.65rem;
+}
+.supplement-extra-fields > label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+}
+.supplement-extra-fields > label input {
+  padding: 0.65rem;
+  border: 1px solid #d8dfe5;
+  border-radius: 6px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.supplement-extra-fields .context-fields {
+  margin: 0;
+}
+.supplement-extra-fields label.checkbox-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 36px;
+  cursor: pointer;
+}
+.supplement-extra-fields label.checkbox-inline input {
+  width: auto;
+}
+.form-actions-split {
+  justify-content: space-between;
+}

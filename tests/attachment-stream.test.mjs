@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
-import { prepareAttachment } from '../src/supplement-files.ts';
+import { prepareAttachment } from '../src/attachments/upload.ts';
 import { maxSupplementFileBytes } from '../shared/community.ts';
 
 test('文件大小声明与实际数据不一致时拒绝，未知大小仍有上限', async () => {
@@ -21,7 +21,7 @@ test('Workers 原生流按背压写入 15 MiB PDF，校验 R2 字节与摘要', 
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import { prepareAttachment, AttachmentSizeError } from './src/supplement-files.ts';
+        import { prepareAttachment, AttachmentSizeError } from './src/attachments/upload.ts';
         export default {
           async fetch(req, env) {
             const upload = await prepareAttachment(req, 'exam.pdf');

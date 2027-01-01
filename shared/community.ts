@@ -18,8 +18,20 @@ export const maxSupplementFilesCount = 10;
 export const maxSupplementTotalBytes = 40 * 1024 * 1024;
 // Hard ceiling below Cloudflare R2's 10 GB/month free storage tier (counts all unpruned R2 objects).
 export const maxBucketTotalBytes = 8 * 1024 * 1024 * 1024;
-export const supplementFileAccept =
-  '.pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.ppt,.pptx,.zip';
+export const attachmentMimeTypes: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.zip': 'application/zip',
+};
+
+export const supplementFileAccept = Object.keys(attachmentMimeTypes).join(',');
 export const inlinePreviewMimeTypes = new Set([
   'application/pdf',
   'image/jpeg',
@@ -34,6 +46,11 @@ export type SupplementFile = {
   previewable: boolean;
   created_at: string;
   sha256?: string;
+};
+export type AttachmentResponse = {
+  file: SupplementFile;
+  revision: number;
+  status?: 'uploading' | 'pending';
 };
 export const reportReasons = {
   spam: '广告或重复内容',
@@ -97,6 +114,39 @@ export type OwnReview = ReviewContext &
     revision: number;
     withdrawn_at: string | null;
   };
+
+export const communityPageSize = 20;
+export type ReviewStats = { likes: number; dislikes: number; myVote: number; replyCount: number };
+export type Review = ReviewContext & ReviewDimensions & ReviewStats & {
+  id: string;
+  rating: number;
+  body: string;
+  created_at: string;
+  updated_at: string | null;
+  isMine: number;
+};
+export type ReviewPage = {
+  reviews: Review[];
+  summary: {
+    average: number | null;
+    count: number;
+    distribution: { rating: number; count: number }[];
+    dimensions: ReviewDimensionSummary;
+  };
+  total: number;
+  offset: number;
+  limit: number;
+  sort: 'latest' | 'helpful';
+  rating: number | null;
+  hasMore: boolean;
+  myReview: OwnReview | null;
+};
+export type ReplyPage = {
+  replies: { id: string; body: string; created_at: string }[];
+  offset: number;
+  hasMore: boolean;
+};
+
 export function termLabel(term: string) {
   const year = Number(term.slice(0, 4));
   return `${year}—${year + 1}学年${term.endsWith('1') ? '第一' : '第二'}学期`;

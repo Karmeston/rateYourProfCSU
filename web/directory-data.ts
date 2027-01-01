@@ -17,15 +17,6 @@ import { useData } from './use-data';
 
 // Development can use a small or empty local D1 without pointing at production course IDs.
 export const staticDirectoryEnabled = import.meta.env.MODE !== 'local-d1';
-let ratingsStale = false;
-export function invalidateCourseRatings() {
-  ratingsStale = true;
-}
-function nextRatingsCache(): RequestCache {
-  if (!ratingsStale) return 'default';
-  ratingsStale = false;
-  return 'no-store';
-}
 
 function localCatalogUrl(route: CatalogRoute, plans: CourseCatalog['facets']['programs'] | undefined) {
   if (route.program && !plans) return null;
@@ -64,9 +55,8 @@ export function useDirectory(route: CatalogRoute, myPlan: MyPlan | null = null) 
     staticDirectoryEnabled ? null : localCatalogUrl(route, localFacets.data?.programs), 'default',
   );
   const localPlansError = route.program ? localFacets.error : undefined;
-  const [ratingsCache] = useState<RequestCache>(nextRatingsCache);
   const ratings = useData<{ ratings: CourseRating[] }>(
-    staticDirectoryEnabled ? '/api/courses/ratings' : null, ratingsCache,
+    staticDirectoryEnabled ? '/api/courses/ratings' : null,
   );
   const results = useMemo(
     () => directory && searchDirectory(directory, route, pageSize, ratings.data?.ratings, myPlan),

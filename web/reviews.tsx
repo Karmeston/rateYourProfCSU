@@ -8,42 +8,12 @@ import {
   reviewDimensionScales,
   type OwnReview,
   type ReviewDimensionSummary,
-  type ReviewDimensions,
+  type ReviewPage,
   type ReviewScaleKey,
 } from '../shared/community';
 import { ReviewForm } from './review-form';
 import { OwnReviewActions } from './own-review-actions';
 import { Stars } from './stars';
-import { invalidateCourseRatings } from './directory-data';
-
-type Review = ReviewDimensions & {
-  id: string;
-  rating: number;
-  body: string;
-  created_at: string;
-  likes: number;
-  dislikes: number;
-  myVote: number;
-  replyCount: number;
-  term: string | null;
-  teacherName: string | null;
-  updated_at: string | null;
-  isMine: number;
-};
-type ReviewPage = {
-  reviews: Review[];
-  summary: {
-    average: number | null;
-    count: number;
-    distribution: { rating: number; count: number }[];
-    dimensions?: ReviewDimensionSummary;
-  };
-  total: number;
-  offset: number;
-  limit: number;
-  hasMore: boolean;
-  myReview: OwnReview | null;
-};
 
 function DimensionSummary({ dimensions }: { dimensions?: ReviewDimensionSummary }) {
   if (!dimensions) return null;
@@ -134,10 +104,7 @@ export function Reviews({
             <OwnReviewActions
               endpoint={endpoint}
               review={data.myReview}
-              changed={() => {
-                invalidateCourseRatings();
-                retry();
-              }}
+              changed={retry}
               edit={() => {
                 setEditing(data.myReview);
                 setWriting(true);
@@ -272,16 +239,16 @@ export function Reviews({
           )}
           {(offset > 0 || data.hasMore) && (
             <nav className="pagination" aria-label="评价分页">
-              <button disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 20))}>
+              <button disabled={!offset} onClick={() => setOffset(Math.max(0, offset - data.limit))}>
                 上一页
               </button>
               <PageNumber
                 offset={offset}
-                limit={data.limit || 20}
+                limit={data.limit}
                 total={data.total}
                 hasMore={data.hasMore}
               />
-              <button disabled={!data.hasMore} onClick={() => setOffset(offset + 20)}>
+              <button disabled={!data.hasMore} onClick={() => setOffset(offset + data.limit)}>
                 下一页
               </button>
             </nav>
@@ -294,7 +261,6 @@ export function Reviews({
           name={name}
           own={editing}
           published={() => {
-            invalidateCourseRatings();
             setOffset(0);
             setRating(null);
             setSort('latest');

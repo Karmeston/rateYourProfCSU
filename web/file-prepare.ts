@@ -1,18 +1,5 @@
-import { maxSupplementFileBytes } from '../shared/community.ts';
+import { attachmentMimeTypes, maxSupplementFileBytes } from '../shared/community.ts';
 
-const allowedExtensions = new Set([
-  '.pdf',
-  '.jpg',
-  '.jpeg',
-  '.png',
-  '.webp',
-  '.doc',
-  '.docx',
-  '.ppt',
-  '.pptx',
-  '.zip',
-]);
-const imageExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const maxImageEdge = 2400;
 
 export function fileExtension(name: string) {
@@ -22,7 +9,7 @@ export function fileExtension(name: string) {
 
 export function validateSelectedFile(file: Pick<File, 'name' | 'size'>): string | null {
   const ext = fileExtension(file.name);
-  if (!allowedExtensions.has(ext))
+  if (!Object.hasOwn(attachmentMimeTypes, ext))
     return `“${file.name}”格式不支持（支持 PDF、JPG/PNG/WebP、Word、PPT、ZIP）。`;
   if (file.size <= 0) return `“${file.name}”内容为空。`;
   if (file.size > maxSupplementFileBytes) return `“${file.name}”超过 15 MB 上限。`;
@@ -48,7 +35,7 @@ function loadImage(blob: Blob): Promise<HTMLImageElement> {
 // Re-encode uploaded photos through Canvas to strip EXIF metadata and keep high-DPI photos compact.
 export async function prepareUploadFile(file: File): Promise<{ blob: Blob; name: string }> {
   const ext = fileExtension(file.name);
-  if (!imageExtensions.has(ext)) {
+  if (!attachmentMimeTypes[ext]?.startsWith('image/')) {
     return { blob: file, name: file.name };
   }
   try {

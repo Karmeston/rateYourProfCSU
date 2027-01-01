@@ -1,3 +1,4 @@
+import { communityPageSize, type ReplyPage } from '../shared/community.ts';
 import { Hono } from 'hono';
 import { readBody } from './request-body.ts';
 import { checkWriteRequest, limitWrite, requireVisitor, type AppEnv } from './visitor.ts';
@@ -75,13 +76,13 @@ for (const { kind, reviews, foreignKey, votes, replies } of reviewTargets) {
     const { results } = await c.env.DB.prepare(
       `SELECT id,body,created_at FROM ${replies} WHERE review_id=? AND status='published' ORDER BY created_at,id LIMIT ? OFFSET ?`,
     )
-      .bind(c.req.param('reviewId'), 21, Number(offset))
-      .all();
+      .bind(c.req.param('reviewId'), communityPageSize + 1, Number(offset))
+      .all<ReplyPage['replies'][number]>();
     return c.json({
-      replies: results.slice(0, 20),
+      replies: results.slice(0, communityPageSize),
       offset: Number(offset),
-      hasMore: results.length > 20,
-    });
+      hasMore: results.length > communityPageSize,
+    } satisfies ReplyPage);
   });
   app.post(`${path}/replies`, async (c) => {
     const input = await readBody(c.req.raw);

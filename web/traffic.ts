@@ -2,10 +2,11 @@ import type { Route } from './routing';
 
 export function recordPageView(route: Route) {
   if (navigator.doNotTrack === '1') return;
+  // Historical traffic rows and the database constraint use guide for the feedback page.
   const page =
     route.page === 'catalog'
       ? 'catalog'
-      : route.page === 'guide'
+      : route.page === 'feedback'
         ? 'guide'
         : route.page === 'detail'
           ? 'course'

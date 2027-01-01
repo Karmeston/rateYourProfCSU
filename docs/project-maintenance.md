@@ -1,47 +1,37 @@
-# 项目维护说明
+# 项目维护与架构
 
-整理日期：2026-10-09。项目继续采用React前端、Hono Worker和D1，按功能组织小模块。
+## 从请求找到代码
 
-2026-10-14更新：课程列表按页读取附加记录，汇总评价统计共用一次聚合。资料补充展开后加载，支持本人修改、撤回及独立分页；资料路由与举报接收分别维护。当前86项测试、严格类型检查和构建通过，未新增依赖。新增迁移`0009`；旧代码不识别资料撤回，线上回退须保留撤回过滤，具体基线与兼容要求见[匿名社区功能说明](community-features.md)。
+浏览器通过 Hash 路由切换页面。Vite 生成的静态资源和同源 API 由同一个 Cloudflare Worker 项目提供。`wrangler.jsonc` 配置资源目录、D1、R2、配额服务和定时任务。
 
-## 模块边界
+| 场景 | 前端入口 | 服务端与共享逻辑 |
+| --- | --- | --- |
+| 页面与导航 | `web/main.tsx`、`web/routing.ts` | `src/index.ts` 挂载 API、错误处理和定时任务 |
+| 课程广场 | `web/catalog.tsx`、`web/catalog-search.tsx`、`web/catalog-filters.tsx`、`web/course-card.tsx` | `shared/course-directory.ts` 建索引，`shared/course-search.ts` 匹配，`src/course-catalog.ts` 提供动态接口 |
+| 课程详情 | `web/detail.tsx`、`web/course-relations.tsx` | `web/directory-data.ts` 复用目录，公选课规则见 `src/elective-guidance.ts` |
+| 评价和回复 | `web/reviews.tsx`、`web/review-form.tsx`、`web/review-interactions.tsx` | `src/review-queries.ts` 读取，`src/reviews.ts` 写入，`src/review-interactions.ts` 处理互动 |
+| 课程资料 | `web/course-supplements.tsx`、`web/supplement-form.tsx`、`web/supplement-upload.ts` | `src/course-supplements.ts` 管理投稿和清单，`src/attachments/` 管理文件 |
+| 反馈与举报 | `web/feedback.tsx`、`web/community-forms.tsx` | `src/feedback.ts` 处理站内反馈，`src/content-reports.ts` 处理内容举报 |
+| 后台审核 | `web/admin*.tsx` | `src/admin*.ts` 管理权限和查询，`src/moderation.ts` 维护审核事务与操作日志 |
 
-后台管理增量：管理认证、队列查询和概况分别位于`src/admin*.ts`，审核事务集中在`src/moderation.ts`供网页和CLI共同使用。前端`web/admin*.tsx`按需加载，统计上报与180日汇总清理分别在`web/traffic.ts`、`src/traffic.ts`；没有新增依赖。迁移`0010`追加管理员会话、流量汇总与短期去重表，并补充审核日志来源/版本。维护和回退见[后台说明](admin.md)。
+## 数据流与兼容性
 
-当前94项测试、严格类型检查、构建与应用提交的main CI通过。隔离预览走通审核/举报/日志，320/390像素后台检查无横向溢出；线上登录、受保护读取和退出后的会话失效已验证。历史验收段落保留其当时版本和数量，当前发行以[部署记录](deployment-20261012.md)为准。
+- 生产目录来自 `data/course-data/public-directory.json`。列表、关联课程和详情共享一次加载及解析。本地 `npm run dev` 使用 `local-d1` 模式，避免将示例数据库的编号与生产快照混用。
+- `src/community.ts` 在评价、反馈和投稿路由之前读取匿名身份并设置响应缓存策略。管理端使用独立认证。教师页面和收藏页的旧链接回到课程广场，教师 API 与历史记录保留。`#/guide` 与 `#/feedback` 都显示反馈页，PV 沿用数据库中的 `guide` 分类。
+- 评价、回复和投票的变更通过 D1 触发器更新缓存版本。匿名列表与评分汇总先查版本，边缘缓存按版本区分。个性化数据不写入公共缓存。配额预扣见 `src/quota-guard.ts`，实际读取补记见 `src/read-meter.ts`。
+- `shared/community.ts` 定义分页、评价与附件响应、文件格式和大小限制。数据库行转换留在 Worker，文件选择、草稿和提交进度留在浏览器。
+- `web/style.css` 按层叠顺序导入 `web/styles/`。反馈样式随页面加载，后台样式由后台入口加载。
 
-2026-10-15：课程筛选提取到`web/catalog-filters.tsx`，卡片保持必要概览，版本资料留在详情；页长24覆盖桌面三列/平板两列。旧offset链接对齐完整页，API默认页长不变。95项CI检查通过，来源新增21门课程、193条资料，原课程及资料逐字段核对保留。没有新增运行依赖或迁移；布局及核查记录见[列表改造说明](catalog-layout-20261015.md)。
+## 附件状态
 
-同日学习资料调整：官方方案/大纲属于课程收录元数据，详情不再渲染这些记录或空占位，也移除大纲学院年份。删除`web/course-materials.tsx`和无用样式；学习资料入口聚焦试卷、笔记、作业参考链接及考核经验，新投稿默认选学习资料类型。后端枚举键、现有投稿与审核生命周期保持兼容，未增加文件上传或伪造试卷。
+`src/attachments/routes.ts` 负责文件路由与访问权限。`validation.ts` 校验文件，`upload.ts` 处理输入流，`reservation.ts` 在单次写入中预留容量。R2 写入成功后，文件和投稿状态在同一批 D1 操作中更新。清单齐全后投稿才进入审核。
 
-| 位置 | 职责 |
-| --- | --- |
-| `web/main.tsx` | 应用外壳、导航、键盘快捷键和页面调度 |
-| `web/routing.ts` | URL解析、筛选状态与返回链接 |
-| `web/catalog.tsx`、`web/teacher-catalog.tsx`、`web/detail.tsx`、`web/guide.tsx` | 各自页面的展示与操作 |
-| `web/reviews.tsx`、`web/review-interactions.tsx` | 评价列表、投票和回复 |
-| `web/review-form.tsx`、`web/own-review-actions.tsx` | 评价草稿、选课背景、本人修改与撤回 |
-| `web/course-supplements.tsx`、`web/community-forms.tsx` | 同学补充资料、举报表单与共用背景字段 |
-| `web/supplement-form.tsx`、`web/supplement-draft.ts` | 资料补充表单、当前标签页草稿验证与原编号重试 |
-| `web/own-supplement-actions.tsx` | 本人资料状态、修改入口、撤回确认与重试 |
-| `web/use-data.ts`、`web/visitor.ts` | 取消过期读取请求、超时、匿名会话及写入请求 |
-| `shared/` | 纯类型、枚举和可核实的业务规则；可由前后端共同导入 |
-| `src/index.ts` | 路由装配、健康检查与错误兜底 |
-| `src/*catalog.ts`、`src/reviews.ts`、`src/review-interactions.ts` | 对应功能的参数验证、SQL与响应 |
-| `src/visitor.ts` | 签名Cookie、跨站写入检查和频率限制 |
-| `src/community.ts`、`src/community-input.ts` | 社区路由装配、匿名身份与共用输入验证 |
-| `src/course-supplements.ts`、`src/content-reports.ts`、`scripts/moderate.mjs` | 资料生命周期、举报接收与审核工具 |
-| `src/validation.ts`、`src/request-body.ts` | 重复使用的ID/UUID校验、受限请求体读取 |
-| `src/review-targets.ts` | 固定的评价、投票、回复表名和外键映射 |
-| `tests/helpers/database.mjs` | 将生产迁移按顺序应用到调用方的临时D1 |
-| `data/`、`scripts/` | 来源、采集、审核和导入；业务请求不直接读取采集文件 |
-
-页面与API按功能扩展。重复出现且含义一致的类型或规则放入`shared/`；数据库、请求上下文、浏览器存储分别留在服务端或前端模块。目录足够小，暂不增加服务层或通用数据库封装。
+`records.ts` 控制对外字段，`download.ts` 在鉴权后处理分段下载。`maintenance.ts` 负责失败补偿、清理和对账。具体操作见[附件维护说明](attachment-lifecycle.md)。
 
 ## 修改约定
 
 - 页面入口只负责装配。新业务放入对应模块；公共函数只提取已有且含义相同的重复逻辑。
-- 列表附加资料只读取当前页；默认/名称排序先分页再读取评分和来源年份，评分/评价数排序须先计算排名再分页。专业方案按课程ID集合读取，并保留版本、学分与必选修差异。折叠的资料区域展开后才请求，关闭或切页取消未完成的读取。
+- 列表附加资料只读取当前页；默认/名称排序先分页再读取评分和来源年份，评分/评价数排序须先计算排名再分页。专业方案按课程ID集合读取，并保留版本、学分与必选修差异。详情页的资料和评价独立加载，切页时取消旧请求。
 - 写入超时表示结果未确认，原样重试须保留提交编号；资料草稿按课程保存在当前标签页，成功后清除，存储不可用时仍可提交。草稿只保存用户输入，归属和合法性由服务端检查。
 - SQL表名来自固定代码配置，外部值全部参数绑定。课程隐藏状态要覆盖搜索、详情、评价和互动入口。
 - ID允许负数演示资料，零和不安全整数无效；真实课程导入保留正编号。匿名Cookie与写入限制继续由服务端验证。
@@ -52,23 +42,8 @@
 - 前端更新后重新构建并重启Wrangler，使静态资源索引与构建一致。浏览器验收使用现有隔离预览数据库；演示数据保持明确标记。
 - 配置、凭据、生成类型、依赖、构建产物、原始大附件与临时缓存按现有忽略规则管理。线上迁移和发布按README单独执行。
 
-## 检查与回退
+## 本地验证
 
-```sh
-npm run check
-git diff --check
-```
+使用 Node.js 24。在仓库根目录执行 `npm run check` 和 `npm run test:e2e`。前者执行类型检查、Node 测试、前端构建及 Worker 打包预检，后者使用两个本地端口验证不同构建模式。测试按文件顺序向临时 D1 批量应用迁移，并使用临时 R2。
 
-`check`依次运行前后端类型检查、完整业务测试、前端构建及Worker dry-run。重构优先用既有API测试检验响应、校验、可见性、缓存和写入行为；仅有内部代码整理时不修改业务数据。
-
-`.github/workflows/check.yml`在推送和Pull Request时用Node.js 24运行同一检查，Action固定到核实的官方提交，仅有仓库读取权限，不执行部署。工作流随代码推送后才会在GitHub运行，本轮只验证本地检查及工作流配置。
-
-本次61项业务测试、严格类型检查和构建通过；客户端构建的JS/CSS内容哈希与整理前一致（`index-B5RQAw7M.js`、`index-CE026vbA.css`），页面输出保持一致。
-
-整理前基线是`513eb8b`，Git标签为`codex/maintenance-baseline-20261009`。可在独立目录查看旧代码：
-
-```sh
-git worktree add ../rateProf-maintenance-baseline codex/maintenance-baseline-20261009
-```
-
-本次整理没有数据库迁移。后续回退整理提交可使用`git revert`，保留其后的历史。当前功能与命令以README为入口，调研依据保留在各专题文档，接手快照只作历史记录。
+仅做代码重构时不执行线上迁移或发布。历史发布和回退记录见[部署记录](deployment-20261012.md)。涉及权限的变化还需核对[后台说明](admin.md)与[审核代理范围](agent-moderation.md)。

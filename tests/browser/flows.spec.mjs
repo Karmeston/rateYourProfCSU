@@ -29,7 +29,7 @@ test('手机搜索、评价修改与撤回、返回保留搜索条件', async ({
 
 test('图片处理失败不上传，多附件中断重试后才可审核、隐藏和恢复', async ({ page, context }) => {
   await page.goto('/#/courses/1');
-  await button(page, '上传试卷 / 分享资料').click();
+  await button(page, '上传资料').click();
   const input = page.locator('#supplement-file-input');
   let uploads = 0;
   let sentImage;
@@ -164,4 +164,13 @@ test('反馈页支持站内提交直达后台处理，并展示 GitHub 与邮箱
   await item.locator('textarea').fill('已确认并处理');
   await button(item, '确认处理').click();
   await expect(admin.getByText('共 0 条记录')).toBeVisible();
+});
+
+test('旧指南链接打开反馈页，旧教师入口仍返回课程广场', async ({ page }) => {
+  await page.goto('/#/guide');
+  await expect(page.getByRole('heading', { name: '反馈', exact: true })).toBeVisible();
+  await expect(page.getByLabel('反馈内容')).toBeVisible();
+  await expect(page.locator('a[href="#/feedback"]')).toHaveAttribute('aria-current', 'page');
+  await page.goto('/#/teachers/1');
+  await expect(page.locator('#course-search')).toBeVisible();
 });

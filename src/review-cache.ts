@@ -1,3 +1,4 @@
+import type { ReviewPage } from '../shared/community.ts';
 import type { Context } from 'hono';
 import type { AppEnv } from './visitor.ts';
 import { isResourceId } from './validation.ts';
@@ -5,7 +6,7 @@ import { isResourceId } from './validation.ts';
 export type ReviewQuery = {
   id: number;
   offset: number;
-  sort: 'latest' | 'helpful';
+  sort: ReviewPage['sort'];
   rating: number | null;
 };
 export const reviewCacheSeconds = 60;

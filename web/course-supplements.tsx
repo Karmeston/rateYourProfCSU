@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { supplementKinds, type OwnSupplement, type SupplementPage } from '../shared/community';
+import { communityPageSize, supplementKinds, type OwnSupplement, type SupplementPage } from '../shared/community';
 import { ContextLine, ReportButton } from './community-forms';
 import { useData } from './use-data';
 import { SupplementForm } from './supplement-form';
@@ -21,12 +21,7 @@ export function CourseSupplements({ id }: { id: string }) {
   return (
     <section className="course-supplements" aria-labelledby="supplements-heading">
       <div className="supplements-heading">
-        <div>
-          <h2 id="supplements-heading">往年试题与学习资料</h2>
-          <p className="fine-print">
-            支持上传往年试卷（PDF / 图片 / Word / PPT / ZIP，单文件 ≤ 15 MB）或分享资料链接，审核后公开。
-          </p>
-        </div>
+        <h2 id="supplements-heading">试题与资料</h2>
         <button
           className="secondary-button"
           ref={button}
@@ -36,7 +31,7 @@ export function CourseSupplements({ id }: { id: string }) {
             setWriting(true);
           }}
         >
-          上传试卷 / 分享资料
+          上传资料
         </button>
       </div>
       {!data && !error && <p className="fine-print" role="status">正在加载学习资料…</p>}
@@ -49,7 +44,7 @@ export function CourseSupplements({ id }: { id: string }) {
         </p>
       )}
       {data && !data.supplements.length && (
-        <p className="fine-print">暂无已审核的往年试卷或学习资料，欢迎上传你手中的试卷或笔记。</p>
+        <p className="fine-print">暂无资料，欢迎分享。</p>
       )}
       {!!data?.supplements.length && (
         <ul className="supplement-list">
@@ -79,10 +74,10 @@ export function CourseSupplements({ id }: { id: string }) {
       )}
       {(offset > 0 || data?.hasMore) && (
         <nav className="pagination" aria-label="补充资料分页">
-          <button disabled={!offset} onClick={() => setOffset(offset - 20)}>
+          <button disabled={!offset} onClick={() => setOffset(offset - communityPageSize)}>
             上一页
           </button>
-          <button disabled={!data?.hasMore} onClick={() => setOffset(offset + 20)}>
+          <button disabled={!data?.hasMore} onClick={() => setOffset(offset + communityPageSize)}>
             下一页
           </button>
         </nav>
@@ -113,10 +108,10 @@ export function CourseSupplements({ id }: { id: string }) {
         </ul>
         {(mineOffset > 0 || data?.hasMoreMine) && (
           <nav className="pagination" aria-label="我的补充资料分页">
-            <button disabled={!mineOffset} onClick={() => setMineOffset(mineOffset - 20)}>
+            <button disabled={!mineOffset} onClick={() => setMineOffset(mineOffset - communityPageSize)}>
               上一页
             </button>
-            <button disabled={!data?.hasMoreMine} onClick={() => setMineOffset(mineOffset + 20)}>
+            <button disabled={!data?.hasMoreMine} onClick={() => setMineOffset(mineOffset + communityPageSize)}>
               下一页
             </button>
           </nav>

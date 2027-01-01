@@ -1,0 +1,194 @@
+.context-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  align-items: end;
+}
+.context-fields label,
+.review-dialog form > label {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+  min-width: 0;
+}
+.context-fields select {
+  width: 100%;
+  max-width: 100%;
+}
+.context-fields label {
+  flex: 1 1 200px;
+}
+.context-fields input,
+.review-dialog form > label input {
+  padding: 0.65rem;
+  border: 1px solid #d8dfe5;
+  border-radius: 6px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.review-dialog form > label {
+  margin-top: 0.85rem;
+}
+.review-context summary,
+.course-supplements summary {
+  cursor: pointer;
+}
+.course-supplements {
+  padding-block: 0.8rem 1.3rem;
+  border-bottom: 1px solid #d8dfe5;
+}
+.supplement-list {
+  padding: 0;
+  list-style: none;
+}
+.supplement-list li {
+  padding-block: 1rem;
+  border-bottom: 1px solid #e5e9ed;
+}
+.supplement-list a {
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.supplement-list .text-button {
+  margin-left: 1rem;
+}
+.own-review,
+.own-supplement {
+  margin-block: 1rem;
+  padding: 0.8rem 1rem;
+  background: #f0f4f7;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+}
+.own-review button {
+  margin-left: 0.8rem;
+}
+.own-review > div {
+  margin-top: 0.5rem;
+}
+.own-supplements {
+  margin-top: 1rem;
+}
+.supplement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.supplement-actions .text-button {
+  margin-left: 0;
+}
+.withdraw-confirm {
+  margin-top: 0.5rem;
+}
+@media (max-width: 560px) {
+  .supplement-actions button {
+    min-height: 44px;
+  }
+  .context-fields label {
+    flex: 1 1 100%;
+  }
+}
+
+/* Optional review dimensions summary, tags and picker. */
+.dimension-summary {
+  margin: -0.9rem 0 1.6rem;
+  padding: 1rem 1.25rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.dimension-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.85rem 1.2rem;
+  margin: 0;
+}
+.dimension-summary dt {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.dimension-summary dd {
+  margin: 0.2rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.dimension-summary strong {
+  font-size: 1.15rem;
+  color: #344b64;
+  margin-right: 0.3rem;
+}
+.dimension-summary small {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.dimension-summary .fine-print {
+  margin-top: 0.7rem;
+}
+.dimension-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.45rem 0 0.25rem;
+}
+.dimension-tags li {
+  font-size: 0.75rem;
+  color: #3d5168;
+  background: #eef3f7;
+  border-radius: 4px;
+  padding: 0.15rem 0.5rem;
+}
+.dimension-fields {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.85rem 0 0.5rem;
+}
+.dimension-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.75rem;
+}
+.dimension-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+}
+.dimension-label small {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.dimension-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.dimension-options button {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid #cfd7e0;
+  border-radius: 5px;
+  background: #fff;
+  color: #344b64;
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.dimension-options button[aria-pressed='true'] {
+  background: #e6f0fa;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .dimension-options button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}

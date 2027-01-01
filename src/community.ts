@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { checkWriteRequest, readVisitor, requireVisitor, type AppEnv } from './visitor.ts';
 import { isResourceId, isUuid } from './validation.ts';
 import { reviewTargets } from './review-targets.ts';
+import feedback from './feedback.ts';
+import reviews from './reviews.ts';
 import supplements from './course-supplements.ts';
 import { report } from './content-reports.ts';
 
@@ -12,6 +14,9 @@ community.use('*', async (c, next) => {
   await next();
 });
 
+// Community routes share one visitor lookup. Keep catalog and admin reads outside this group.
+community.route('/feedback', feedback);
+community.route('/', reviews);
 community.route('/courses/:id/supplements', supplements);
 
 for (const { kind, reviews, replies, foreignKey } of reviewTargets) {

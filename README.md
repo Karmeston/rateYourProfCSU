@@ -1,10 +1,10 @@
 # rateMyProfCSU
 
-面向中南大学学生的课程评价平台。保留深蓝导航、灰白背景和蓝色交互色，以课程广场和使用指南作为主要入口。
+面向中南大学学生的课程评价平台。主要入口为[课程广场](https://rateyourclass.site/#/courses)和[反馈](https://rateyourclass.site/#/feedback)。旧链接 `#/guide` 仍可打开反馈页。
 
 课程支持名称/代码搜索、类型与学院组合筛选、按专业查最新培养方案、评分/评价数量/名称排序、网格与列表切换。详情可复制分享链接、保留筛选返回列表；评价支持星级筛选、最新评论/赞同最多排序、匿名投稿、草稿恢复、赞同与单层回复，以及选填学期、任课教师。同一匿名访客对同一课程保留一条评价，可修改或撤回；用户可补充课程资料并管理自己的提交，修改或重新提交后须审核，撤回后不公开，评价、回复和补充均支持举报。没有评价时不显示零分。
 
-站点只展示课程页面；旧教师页面链接返回课程广场，教师 API、历史评价与管理功能继续保留。当前静态目录收录 12,618 门可见课程和 251 个最新在招专业或班型。已确认的7组字母历史代码归入对应数字代码课程，旧代码可搜索，旧详情和API链接跳转至主课程，评分共用一个入口。目录包含历史课程，实际开课以教务系统为准；存在同码异名或既有无编码同名问题的记录暂不合并。列表每页24门，卡片不显示大纲年份和逐版本方案段落。数据与回退见[教务目录接入说明](docs/academic-catalog-integration-20261107.md)，布局见[列表改造说明](docs/catalog-layout-20261015.md)。
+站点只展示课程页面；旧教师页面链接返回课程广场，教师 API、历史评价与管理功能继续保留。当前静态目录收录 12,630 门可见课程和 251 个最新在招专业或班型。已确认的7组字母历史代码归入对应数字代码课程，旧代码可搜索，旧详情和API链接跳转至主课程，评分共用一个入口。目录包含历史课程，实际开课以教务系统为准；存在同码异名或既有无编码同名问题的记录暂不合并。列表每页24门，卡片不显示大纲年份和逐版本方案段落。数据与回退见[教务目录接入说明](docs/academic-catalog-integration-20261107.md)，布局见[列表改造说明](docs/catalog-layout-20261015.md)。
 
 设计依据、验收记录与回退方式见 [界面改造说明](docs/ui-improvements.md)。
 
@@ -12,31 +12,16 @@
 
 课程详情的“往年试题与学习资料”面向往年试卷、复习笔记、作业参考等真实学习材料，支持同学直接上传文件（PDF、JPG/PNG/WebP、Word、PPT、ZIP，单文件 ≤ 15 MB，单条最多 10 个附件，图片自动去 EXIF 压缩；私有 Cloudflare R2 存储，全站 8 GiB 硬熔断与每日上传字节封顶）及分享外部链接与考核经验，先审核后公开；后台预览审核，撤回或隐藏后附件立即不可访问，每日定时任务清理超过 7 天的废弃附件。官方大纲、培养方案记录及成排的待补充字段不再作为学习资料展示；后台保留这些课程元数据，用于目录、专业筛选及公选课学分说明。学院可能沿用来源版本的历史单位，不能据此认定当前开课单位。课程收录标准和复现见[专业课目录说明](docs/major-catalog.md)。
 
-管理后台支持流量概况、运行状态、资料/评价/回复审核、举报原文处理和操作日志；使用独立管理员口令，学生仍无需账号。运行状态显示数据库预算放行与拦截次数、当前估算预算及限量采集的接口异常。流量概况主要覆盖课程详情和指南，静态课程广场不参与PV上报。入口与初始化见[后台说明](docs/admin.md)。显式线上命令行维护继续使用Wrangler Cloudflare账户认证，两种入口共用审核逻辑。归属规则见[匿名社区功能说明](docs/community-features.md)。线上地址：[课程广场](https://rate-your-prof-csu.karmeston.workers.dev/#/courses)。隔离预览已完成320/390/768/1280像素视口与主要社区表单流程验收，手机实机软键盘尚待验收。发行、数据和回退记录见[部署记录](docs/deployment-20261012.md)。
+管理后台支持流量概况、运行状态、资料/评价/回复审核、举报原文处理和操作日志；使用独立管理员口令，学生仍无需账号。运行状态显示数据库预算放行与拦截次数、当前估算预算及限量采集的接口异常。流量概况主要覆盖课程详情和反馈页，静态课程广场不参与PV上报。入口与初始化见[后台说明](docs/admin.md)。显式线上命令行维护继续使用Wrangler Cloudflare账户认证，两种入口共用审核逻辑。归属规则见[匿名社区功能说明](docs/community-features.md)。隔离预览已完成320/390/768/1280像素视口与主要社区表单流程验收，手机实机软键盘尚待验收。发行、数据和回退记录见[部署记录](docs/deployment-20261012.md)。
 
 ## 技术与目录
 
-TypeScript、React、Vite、Hono、Cloudflare Workers、D1；不依赖常驻进程或线上本地磁盘。
+React 和 Vite 构建前端，Hono 在 Cloudflare Workers 上处理同源 API。D1 保存业务记录，R2 保存私有附件，Durable Objects 管理配额。
 
-- `web/`：前端页面、系统字体样式、静态资源缓存。
-- `src/index.ts`：路由挂载、健康检查和统一错误处理。
-- `src/course-catalog.ts`、`src/teacher-catalog.ts`：对应目录的查询、参数验证与详情。
-- `shared/`：前后端共用的目录类型、筛选枚举和有来源的公选课规则。
-- `src/reviews.ts`：评价列表、本人归属、星级统计、投稿、修改与撤回；隐藏后修改须重新审核。
-- `src/community.ts`、`src/community-input.ts`：社区路由装配与共用输入验证；资料生命周期在`src/course-supplements.ts`，举报接收在`src/content-reports.ts`；审核工具位于`scripts/moderate.mjs`。
-- `web/review-form.tsx`、`web/own-review-actions.tsx`、`web/course-supplements.tsx`：独立表单、本人操作与资料补充组件。
-- `src/review-interactions.ts`：投票与回复；`src/review-targets.ts`固定评价相关表名。
-- `src/admin*.ts`、`web/admin*.tsx`：独立管理认证、内容查询、概况和按需加载的后台界面；网页与命令行共用`src/moderation.ts`。
-- `src/traffic.ts`、`web/traffic.ts`：仅页面分类及公开对象编号的PV统计、幂等上报与定时清理。
-- `src/validation.ts`、`src/request-body.ts`：基础ID校验和有大小限制的JSON读取。
-- `migrations/`：按顺序执行的迁移，已应用文件不修改。
-- `seeds/local.sql`：虚构演示资料，仅用于本地。
-- `seeds/preview.sql`：课程界面验收专用的虚构课程与评价，配合独立本地数据库使用。
-- `tests/`：临时 D1 API 测试及 SQLite 约束和迁移测试，公共初始化位于`tests/helpers/`。
-- `data/`：已整理的官网来源资料，不自动导入数据库。
-- `scripts/cloudflare-network.cjs`：部署 CLI 的本机网络兼容配置。
-
-模块职责、维护约定和回退基线见 [项目维护说明](docs/project-maintenance.md)。`HANDOVER.md`保留早期接手快照，当前功能与命令以本README为准。
+- [维护与架构](docs/project-maintenance.md)记录目录职责、数据流和兼容性约定。
+- [附件与缓存](docs/attachment-lifecycle.md)说明容量预留、清理、核查和回退。
+- [后台维护](docs/admin.md)和[受限审核接口](docs/agent-moderation.md)分别说明管理员与自动审核代理的权限。
+- [历史接手快照](HANDOVER.md)保留早期数据采集和版本记录。当前命令见下文。
 
 ## 本地运行
 
@@ -53,9 +38,10 @@ npm run dev
 
 ```sh
 npm run check
+npm run test:e2e
 ```
 
-check依次执行类型检查、完整测试和构建；也可单独运行`typecheck`、`test`和`build`。类型检查拒绝未使用的局部声明与参数。build仅打包和dry-run，不发布。测试不修改开发数据库。生成的类型、构建产物、依赖和本地配置不提交Git。
+`check` 依次执行类型检查、Node 测试和构建。`test:e2e` 使用 Playwright 独立验证本地 D1 和生产静态目录两种模式。没有可用的 Chrome 时先运行 `npx playwright install chromium`。类型检查拒绝未使用的局部声明与参数。build仅打包和dry-run，不发布。测试不修改开发数据库。生成的类型、构建产物、依赖和本地配置不提交Git。
 
 线上课程广场使用静态目录，名称、编号、培养学院、专业筛选及翻页均在浏览器完成。专业自动采用最新已收录方案，只有年份缺失的记录时才使用未标注年份的方案。只选学院时，汇总各主修专业和班型的最新方案。学院按培养方案归属分组，辅修默认隐藏，原始开课单位可在“更多筛选”中查询。课程导入或可见状态变动后，从已核验的最新 D1 导出生成目录并随 Worker 发布：
 
@@ -63,13 +49,13 @@ check依次执行类型检查、完整测试和构建；也可单独运行`typec
 node scripts/prepare-public-directory.mjs --snapshot tmp/已核验的数据库导出.sql
 ```
 
-提交生成的 `data/course-data/public-directory.json`；原始数据库导出放在 Git 忽略的 `tmp/`。静态目录只含可见的课程和方案关系，不含评价、原始资料或个人信息。`npm run dev` 默认读取本地 D1 数据，以匹配本地课程 ID。线上课程广场通过 `/api/courses/ratings`（读取轻量评分汇总表 `course_rating_summaries`，浏览器缓存 60 秒）展示已有评分，评价写入或审核时同步原子更新汇总表；非公选课详情直接使用静态目录信息；未带访客 Cookie 的评价分页使用 60 秒边缘缓存，本人视图和提交后实时读取。
+提交生成的 `data/course-data/public-directory.json`；原始数据库导出放在 Git 忽略的 `tmp/`。静态目录只含可见的课程和方案关系，不含评价、原始资料或个人信息。`npm run dev` 默认读取本地 D1 数据，以匹配本地课程 ID。线上课程广场通过 `/api/courses/ratings`（读取轻量评分汇总表 `course_rating_summaries`，按版本使用 60 秒边缘缓存，浏览器不存储响应）展示已有评分，评价写入或审核时同步原子更新汇总表；非公选课详情直接使用静态目录信息；未带访客 Cookie 的评价分页使用 60 秒边缘缓存，本人视图和提交后实时读取。
 
 静态课程广场的默认搜索按精确名称/代码、名称前缀、名称包含、代码包含排序，兼容全半角、空白和大小写；无搜索时有代码和开课单位的课程在前。点击“设为我的专业”后在本机记住，同档搜索结果优先显示该专业最新方案中的课程，记忆可清除，筛选下拉框不会改动它。卡片和详情页显示课程所在的培养方案，详情页列出同名课程。手机上筛选收进“筛选与排序”按钮，默认列表视图。实现与验收进度见[前端改进清单](docs/frontend-improvement-plan-20261126.md)。
 
 大批目录导入使用 `node scripts/prepare-release-catalog.mjs --snapshot <核验后的导出.sql> --output-dir <新批次目录>`。规划器在本地试跑，按数据行及索引估算写入，每个批次最多 80,000 行。按报告顺序执行，每天执行前先核对账户剩余额度；分批文件不要在同一天连续执行。报告另列待执行迁移，迁移消耗须单独计算。某个批次执行结果不明确时，重新核对线上状态再规划剩余批次。
 
-GitHub Actions的`Project checks`在推送和Pull Request时运行同一检查命令，使用Node.js 24，不执行部署。
+GitHub Actions的`Project checks`在推送和Pull Request时执行上述两项检查，使用Node.js 24，不执行部署。
 
 ## API
 
@@ -81,7 +67,7 @@ GitHub Actions的`Project checks`在推送和Pull Request时运行同一检查�
 | `/api/courses/:id` | course |
 | `/api/health` | status，仅检查服务响应 |
 
-列表支持 limit（1–100，默认20）、offset（0–100000，默认0）、q（最多100字符），默认按 ID 升序。教师按名称搜索；课程按名称或代码搜索，ASCII 英文不区分大小写。搜索字面匹配，百分号和下划线不是通配符。详情不接受查询参数。重复、未知或非法参数返回400，不存在的详情返回404，数据库故障返回通用500，详细错误仅记服务端日志。
+列表支持 limit（1–100，默认20）、offset（0–100000，默认0）、q（最多100字符），默认按 ID 升序。教师按名称搜索；课程按名称或代码搜索，ASCII 英文不区分大小写。搜索字面匹配，百分号和下划线不是通配符。教师详情不接受查询参数。课程详情支持 `?view=page`，省略大纲和培养方案明细。重复、未知或非法参数返回400，不存在的详情返回404，数据库故障返回通用500，详细错误仅记服务端日志。
 
 课程列表另支持 category（major/elective/unknown）、department（学院或教学单位精确匹配）、sort（default/rating/reviews/name）。unknown只返回分类为空的课程，不根据编号、理论/实验或必选修属性猜测课程大类。total 为筛选后的总数；facets.departments 为整个可见目录的教学单位及数量；stats 为整个可见目录的课程数、已发布评价数和已评价课程数。评分排序将未评分课程放在最后，并以 ID 保证稳定顺序。URL 保留搜索、类型、教学单位、排序及分页，详情返回时恢复原条件。
 
@@ -91,7 +77,7 @@ GitHub Actions的`Project checks`在推送和Pull Request时运行同一检查�
 
 课程列表和详情新增可空`departmentSourceYear`，标明学院字段对应的大纲版本；为空时沿用既有学院信息。详情新增`materials`数组，分别保存大纲及方案记录（kind、sourceYear、department、program、credits、requirement和来源定位），单门课程的多个版本不合并为一个学分值。隐藏课程不能读取这些资料。
 
-旧的 `/api/courses/:id/offerings` 已移除。
+站内反馈通过 `POST /api/feedback` 提交。学生端资料接口位于 `/api/courses/:id/supplements`，上传、撤回与审核规则见[附件维护说明](docs/attachment-lifecycle.md)。
 
 ## 星级评论
 
@@ -99,7 +85,7 @@ GitHub Actions的`Project checks`在推送和Pull Request时运行同一检查�
 
 相同路径支持 POST JSON：`{ "id": "客户端生成的 UUID v4", "rating": 5, "body": "评论正文" }`，可选`term`（例如`2025-1`）、`teacherName`，以及选填多维度字段 `grading`（给分 1–5）、`difficulty`（难度 1–5）、`workload`（作业量 1–5）、`recommended`（布尔值，是否推荐）。新评价关联服务端验证的匿名访客；同访客同对象不能通过换UUID或学期重复评分。列表增加`myReview`、自述背景与分项维度，且 `summary.dimensions` 返回各维度均值/推荐率与样本数，但不返回访客标识。星级为1–5整数，正文1–2000个 UTF-16 代码单元，请求体最多8192字节。服务器不接受审核状态或其他字段。原样重试相同 ID 返回202，不重复写入；同 ID 改写内容返回409。本人修改使用`PUT /api/{courses|teachers}/:id/reviews/:reviewId`，携带`revision`及新评分、正文和可选背景/维度。同路径`DELETE`接收JSON`{"revision":0}`标记撤回。评分只统计公开且未撤回的记录；管理恢复不能覆盖作者撤回。
 
-验证阶段的新投稿直接写为 published，提交后刷新评论和评分。公开列表及星级统计只使用 published 且未撤回的记录，既有 pending 和 rejected 不自动公开。被隐藏的评价修改后转为 pending 等待重新审核。用户不能通过 API 指定审核状态；最小本地管理工具负责审核、隐藏、恢复及记录理由。
+新评价直接写为 published，提交后刷新评论和评分。公开列表及星级统计只使用 published 且未撤回的记录，既有 pending 和 rejected 不自动公开。被隐藏的评价修改后转为 pending 等待重新审核。用户不能通过 API 指定审核状态；最小本地管理工具负责审核、隐藏、恢复及记录理由。
 
 评论按纯文本渲染，不执行 HTML。前端不收集姓名、学号或联系方式；公开作者统一显示匿名同学。这不代表网络服务商不保留访问日志。当前采用服务端签发的匿名访客 Cookie 和基础频率限制，没有账号登录或 Turnstile。Cookie清除、过期或更换浏览器后无法认领旧评价；历史无归属记录不自动认领。提交去重用于网络重试。
 
@@ -117,7 +103,7 @@ GitHub Actions的`Project checks`在推送和Pull Request时运行同一检查�
 | `GET /replies` | 按时间正序返回单层回复，支持 offset，每页20条 |
 | `POST /replies` | JSON `{ "id": "UUID v4", "body": "回复" }`，正文1–1000个 UTF-16 代码单元 |
 
-投票按“评价 + 服务端验证的访客 ID”唯一存储，重复请求不会累加。回复使用客户端 ID 避免网络重试重复写入，验证阶段直接公开，保留状态字段。互动只开放给可浏览对象的已公开评价，不计入对象的星级和评价总数。回复区点击后才加载，纯文本显示。
+投票按“评价 + 服务端验证的访客 ID”唯一存储，重复请求不会累加。回复使用客户端 ID 避免网络重试重复写入，提交后直接公开，保留状态字段。互动只开放给可浏览对象的已公开评价，不计入对象的星级和评价总数。回复区点击后才加载，纯文本显示。
 
 ## 匿名访客
 
@@ -138,7 +124,7 @@ Cloudflare 原生限流绑定配置在 wrangler.jsonc：
 
 这只识别同一浏览器访客，不能证明一人一票或中南大学身份；清 Cookie、过期或换浏览器会建立新访客。原生限流按 Cloudflare 节点计数且为最终一致，不能当作严格全局配额。[Cookie 签名说明](https://hono.dev/docs/helpers/cookie)、[限流范围说明](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)。
 
-`npm run dev` 会在缺少本地密钥时生成随机的 `.dev.vars`，已有文件和密钥保留，文件被 Git 忽略；单独启动 Wrangler 时先运行 `node scripts/setup-local-visitor.mjs`。不要将本地密钥用于线上。没有新数据库迁移。
+`npm run dev` 会在缺少本地密钥时生成随机的 `.dev.vars`，已有文件和密钥保留，文件被 Git 忽略；单独启动 Wrangler 时先运行 `node scripts/setup-local-visitor.mjs`。不要将本地密钥用于线上。
 
 ## 数据模型
 
@@ -146,7 +132,7 @@ Cloudflare 原生限流绑定配置在 wrangler.jsonc：
 教师可同名，以 ID 区分；官网链接可为空，前端仅允许 HTTPS。
 课程代码可为空，已知代码唯一。
 
-课程 category 为 major（专业课）、elective（公选课），未知时为空。课程列表可用 category 参数筛选，两类可与名称搜索组合；教师接口不接受该参数。is_listed=0 的课程不会出现在列表、搜索、详情或评论接口中。初始目录的7门数学统计课程归入专业课，3门思政课程退出课程目录。公选课按官方名单导入，细分类另行核实，不凭教师学院或课程名称自动分类。
+课程 category 为 major（专业课）、elective（公选课），未知时为空。课程列表可用 category 参数筛选，两类可与名称搜索组合；教师接口不接受该参数。is_listed=0 的课程不会出现在列表、搜索、详情或评论接口中。公开思政课程的收录调整见 [0027 迁移](migrations/0027_include_public_politics_courses.sql)。公选课按官方名单导入，细分类另行核实，不凭教师学院或课程名称自动分类。
 
 初版的 `terms`、`course_offerings` 表及其数据暂时保留，避免破坏已应用迁移；当前页面与 API 不再使用它们。`teacher_reviews` 与 `course_reviews` 分别关联教师或课程，不关联授课记录，也不强制填写学期。
 
@@ -173,4 +159,4 @@ npm run deploy
 
 公共读取按D1实际读取行数计入每日预算：先按估算放行，超出部分在响应后补记，各功能日预算合计低于免费版每天500万行。Cache API在`*.workers.dev`上不生效，缓存需通过自定义域名访问。实测数据、预算和回退见[性能记录](docs/performance-audit-20261114.md)。
 
-使用系统字体、内联 SVG 图标，无远程字体、图片或 UI 组件库。搜索点击提交后请求。带哈希的 JS/CSS 缓存一年，HTML 重新验证；目录 API 保留 private/max-age=60 供其他调用方使用，页面请求使用 no-store 避免发布评价后显示旧分数；评论接口使用 no-store。请求20秒超时，可重试，切页取消旧请求且不显示前一查询结果。页面提供加载骨架、错误重试、空结果、键盘搜索快捷键 `/`、跳到主要内容、可访问表单和减少动画设置。
+使用系统字体、内联 SVG 图标，无远程字体、图片或 UI 组件库。搜索在提交后生效，静态模式在浏览器中匹配。带哈希的 JS/CSS 缓存一年，HTML 重新验证；目录 API 保留 private/max-age=60 供其他调用方使用，页面请求使用 no-store 避免发布评价后显示旧分数；评论接口使用 no-store。请求20秒超时，可重试，切页取消旧请求且不显示前一查询结果。页面提供加载骨架、错误重试、空结果、键盘搜索快捷键 `/`、跳到主要内容、可访问表单和减少动画设置。

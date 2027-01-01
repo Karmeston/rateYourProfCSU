@@ -1,9 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import {
-  courseCategories,
-  courseCategoryFilters,
-  type CourseSummary,
-} from '../shared/catalog';
+import { useState } from 'react';
+import { courseCategoryFilters } from '../shared/catalog';
 import { electiveTypes } from '../shared/electives';
 import { Icon } from './icons';
 import {
@@ -13,127 +9,13 @@ import {
   type CatalogFilters,
   type CatalogRoute,
 } from './routing';
-import { Stars } from './stars';
+import { CatalogSearch } from './catalog-search';
 import { EmptyState, ErrorState, LoadingCards, PageNumber } from './ui';
 import { CatalogFiltersPanel } from './catalog-filters';
 import { useDirectory } from './directory-data';
 import { useMyPlan } from './my-plan';
-import type { MyPlan, PlanRef } from '../shared/course-directory';
-import { PlanSummary } from './plan-summary';
-
-function Search({ route }: { route: CatalogRoute }) {
-  const [query, setQuery] = useState(route.q);
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => setQuery(route.q), [route.q]);
-  return (
-    <form
-      className="search"
-      role="search"
-      onSubmit={(event) => {
-        event.preventDefault();
-        window.location.hash = catalogHref(route, { q: query.trim(), offset: 0 });
-      }}
-    >
-      <Icon name="search" size={22} />
-      <input
-        ref={input}
-        id="course-search"
-        type="search"
-        maxLength={100}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        aria-label="搜索课程名称或代码"
-        placeholder="搜索课程名称或代码"
-      />
-      {query ? (
-        <button
-          className="icon-button"
-          type="button"
-          aria-label="清空搜索输入"
-          onClick={() => {
-            setQuery('');
-            input.current?.focus();
-          }}
-        >
-          <Icon name="close" />
-        </button>
-      ) : (
-        <kbd>/</kbd>
-      )}
-      <button className="primary-button" type="submit">
-        搜索 <Icon name="arrow" size={17} />
-      </button>
-    </form>
-  );
-}
-
-function CourseCard({
-  course,
-  from,
-  showRatings,
-  plans,
-  myPlan,
-}: {
-  course: CourseSummary;
-  from: string;
-  showRatings: boolean;
-  plans?: readonly PlanRef[];
-  myPlan: MyPlan | null;
-}) {
-  return (
-    <li className="course-card">
-      {course.category && (
-        <div className="card-top">
-          <span className={`category-badge ${course.category}`}>
-            <i />
-            {courseCategories[course.category]}
-          </span>
-          {course.category === 'elective' && course.electiveType && (
-            <span className="elective-type-label">{electiveTypes[course.electiveType]}</span>
-          )}
-        </div>
-      )}
-      <div className="card-content">
-        <h2>
-          <a
-            className="course-link"
-            href={`#/courses/${course.id}?from=${encodeURIComponent(from)}`}
-          >
-            {course.name}
-          </a>
-        </h2>
-        {course.department !== '待核实' && <p className="metadata">{course.department}</p>}
-        {plans?.length ? <PlanSummary plans={plans} myPlan={myPlan} /> : null}
-        <div className="card-code">
-          {course.code ?? '课程代码待补充'}
-          {course.id < 0 && <span className="demo-badge">演示</span>}
-        </div>
-      </div>
-      <div className={`card-footer${!showRatings ? ' placeholder' : course.average === null ? ' unrated-footer' : ''}`}>
-        {!showRatings ? (
-          <span className="metadata">查看课程评价</span>
-        ) : course.average === null ? (
-          <div className="unrated">
-            <span>—</span>
-            <div>暂无评价</div>
-          </div>
-        ) : (
-          <div
-            className="catalog-rating"
-            aria-label={`${course.average.toFixed(1)} 分，${course.reviewCount} 条评价`}
-          >
-            <strong>{course.average.toFixed(1)}</strong>
-            <div>
-              <Stars rating={course.average} />
-              <small>{course.reviewCount} 条评价</small>
-            </div>
-          </div>
-        )}
-        <Icon name="arrow" size={19} />
-      </div>
-    </li>
-  );
-}
+import type { MyPlan } from '../shared/course-directory';
+import { CourseCard } from './course-card';
 
 // Reviews are scarce, so the open catalog points students at courses they have taken.
 function ReviewInvite({ myPlan, chooseCollege }: { myPlan: MyPlan | null; chooseCollege: () => void }) {
@@ -197,7 +79,7 @@ export function Catalog({ route }: { route: CatalogRoute }) {
     <div className="catalog-page">
       <section className="catalog-intro">
         <h1>课程广场</h1>
-        <Search route={route} />
+        <CatalogSearch route={route} />
       </section>
       {!filtered && !route.offset && (
         <ReviewInvite

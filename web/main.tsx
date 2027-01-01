@@ -9,7 +9,7 @@ import { staticDirectoryEnabled } from './directory-data';
 
 const Admin = lazy(() => import('./admin'));
 const Detail = lazy(() => import('./detail').then((module) => ({ default: module.Detail })));
-const Guide = lazy(() => import('./guide').then((module) => ({ default: module.Guide })));
+const Feedback = lazy(() => import('./feedback'));
 
 class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -77,7 +77,7 @@ function App() {
   }, [path]);
   useEffect(() => {
     if (route.page !== 'detail')
-      document.title = `${route.page === 'admin' ? '管理后台' : route.page === 'guide' ? '反馈' : '课程广场'} · rateMyProfCSU`;
+      document.title = `${route.page === 'admin' ? '管理后台' : route.page === 'feedback' ? '反馈' : '课程广场'} · rateMyProfCSU`;
   }, [route.page]);
   const active = route.page === 'detail' ? 'catalog' : route.page;
   return (
@@ -110,7 +110,7 @@ function App() {
             <a href="#/" aria-current={active === 'catalog' ? 'page' : undefined}>
               课程广场
             </a>
-            <a href="#/feedback" aria-current={active === 'guide' ? 'page' : undefined}>
+            <a href="#/feedback" aria-current={active === 'feedback' ? 'page' : undefined}>
               反馈
             </a>
           </nav>
@@ -125,8 +125,8 @@ function App() {
               <Catalog route={route} />
             ) : route.page === 'detail' ? (
               <Detail key={route.id} id={route.id} from={route.from} />
-            ) : route.page === 'guide' ? (
-              <Guide />
+            ) : route.page === 'feedback' ? (
+              <Feedback />
             ) : (
               <EmptyState
                 title="这个页面暂时找不到"
