@@ -16,6 +16,7 @@ import { prepareQueue, uploadQueue, type PendingFile } from './supplement-upload
 import { validateSelectedFile } from './file-prepare';
 import { SupplementFilesList } from './supplement-files-list';
 import { removeFile, send } from './visitor';
+import { randomUuid } from './compat';
 
 export function SupplementForm({
   endpoint,
@@ -31,7 +32,7 @@ export function SupplementForm({
   const storageKey = `csu-supplement-draft:${endpoint}${own ? `:${own.id}:${own.revision}` : ''}`;
   const [draft, setDraft] = useState<SupplementDraft>(() => {
     const empty: SupplementDraft = {
-      id: own?.id ?? crypto.randomUUID(),
+      id: own?.id ?? randomUuid(),
       kind: own?.kind ?? 'materials',
       body: own?.body ?? '',
       sourceUrl: own?.sourceUrl ?? '',
@@ -90,7 +91,7 @@ export function SupplementForm({
   }, [draft, storageKey, done]);
   function update(patch: Partial<Omit<SupplementDraft, 'id'>>) {
     // Keep the submission ID through retries and reopening; edits create a new submission.
-    setDraft((current) => ({ ...current, ...patch, id: own?.id ?? savedRecordId ?? crypto.randomUUID() }));
+    setDraft((current) => ({ ...current, ...patch, id: own?.id ?? savedRecordId ?? randomUuid() }));
     setError('');
   }
   function addFiles(fileList: FileList | null) {
@@ -115,7 +116,7 @@ export function SupplementForm({
       setError('单条资料的附件总大小不能超过 40 MB。');
       return;
     }
-    const next = incoming.map((file) => ({ id: crypto.randomUUID(), file }));
+    const next = incoming.map((file) => ({ id: randomUuid(), file }));
     setPendingFiles((current) => [...current, ...next]);
     if (!draft.body.trim() && incoming[0]) {
       const baseName = incoming[0].name.replace(/\.[^.]+$/, '').trim();

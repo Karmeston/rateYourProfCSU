@@ -172,7 +172,7 @@ export function validRecommended(value: unknown) {
   return value === null || typeof value === 'boolean';
 }
 export function validExamKind(value: unknown) {
-  return value === null || (typeof value === 'string' && Object.hasOwn(examKinds, value));
+  return value === null || (typeof value === 'string' && Object.prototype.hasOwnProperty.call(examKinds, value));
 }
 export function formatFileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;

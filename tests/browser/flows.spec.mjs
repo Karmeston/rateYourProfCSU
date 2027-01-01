@@ -118,10 +118,10 @@ test('生产目录普通排序可重试，详情往返仅解析一份快照', as
 
 test('目录下载失败可以重试，页面分包失败保留导航和恢复入口', async ({ page }) => {
   await page.route('**/public-directory-*.json', route => route.abort(), { times: 1 });
-  await page.route('**/detail-*.js', route => route.abort());
+  await page.route('**/feedback-*.js', route => route.abort());
   await page.goto(`${prodURL}/#/courses`);
   await button(page, '重新加载').click();
-  await page.locator('.course-list a').first().click();
+  await page.getByRole('link', { name: '反馈', exact: true }).click();
   await expect(button(page, '刷新页面')).toBeVisible();
   await page.getByRole('link', { name: '返回课程广场' }).click();
   await expect(page.locator('.course-list > li')).toHaveCount(24);

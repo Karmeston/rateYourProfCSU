@@ -1,3 +1,5 @@
+import { timeoutSignal } from './compat.ts';
+
 let establishing: Promise<void> | undefined;
 
 export class SubmissionError extends Error {}
@@ -17,7 +19,7 @@ function ensureVisitor() {
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: '{}',
-        signal: AbortSignal.timeout(10000),
+        signal: timeoutSignal(10000),
       });
       if (!response.ok) throw await failure(response);
     })().finally(() => {
@@ -41,7 +43,7 @@ export async function send<T>(
   url: string,
   method: 'POST' | 'PUT' | 'DELETE',
   body: unknown,
-  signal: AbortSignal = AbortSignal.timeout(20000),
+  signal: AbortSignal = timeoutSignal(20000),
 ): Promise<T> {
   return write(url, {
     method,
@@ -54,11 +56,11 @@ export function uploadFile<T>(
   url: string,
   file: Blob,
   headers: Record<string, string>,
-  signal: AbortSignal = AbortSignal.timeout(60000),
+  signal: AbortSignal = timeoutSignal(60000),
 ): Promise<T> {
   return write(url, { method: 'POST', headers, body: file }, signal);
 }
 
-export function removeFile(url: string, signal: AbortSignal = AbortSignal.timeout(20000)) {
+export function removeFile(url: string, signal: AbortSignal = timeoutSignal(20000)) {
   return write<{ removed: true }>(url, { method: 'DELETE' }, signal);
 }

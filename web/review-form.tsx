@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
 import { readDraft, type ReviewDraft } from './review-draft';
 import { send } from './visitor';
+import { closeDialog, openDialog, randomUuid } from './compat';
 import { ContextFields, DimensionFields } from './community-forms';
 import type { OwnReview } from '../shared/community';
 
@@ -36,10 +37,10 @@ export function ReviewForm({
     try {
       return (
         readDraft(sessionStorage.getItem(storageKey)) ??
-        (own ? initialFromOwn(own) : { id: crypto.randomUUID(), rating: 0, body: '' })
+        (own ? initialFromOwn(own) : { id: randomUuid(), rating: 0, body: '' })
       );
     } catch {
-      return own ? initialFromOwn(own) : { id: crypto.randomUUID(), rating: 0, body: '' };
+      return own ? initialFromOwn(own) : { id: randomUuid(), rating: 0, body: '' };
     }
   });
   const dialog = useRef<HTMLDialogElement>(null);
@@ -50,7 +51,7 @@ export function ReviewForm({
   const [saved, setSaved] = useState(true);
   const [success, setSuccess] = useState('');
   useEffect(() => {
-    dialog.current?.showModal();
+    openDialog(dialog.current);
     return () => controller.current?.abort();
   }, []);
   const hasDimensions = !!(
@@ -73,7 +74,7 @@ export function ReviewForm({
   }, [draft, hasOptional, storageKey, submitted]);
   function update(patch: Partial<Omit<ReviewDraft, 'id'>>) {
     // Preserve this ID on retries and reopening the draft; changing content starts a new submission.
-    setDraft((current) => ({ ...current, ...patch, id: own?.id ?? crypto.randomUUID() }));
+    setDraft((current) => ({ ...current, ...patch, id: own?.id ?? randomUuid() }));
     setError('');
   }
   async function submit(event: React.FormEvent) {
@@ -134,7 +135,7 @@ export function ReviewForm({
           className="icon-button"
           disabled={sending}
           aria-label="关闭评价表单"
-          onClick={() => dialog.current?.close()}
+          onClick={() => closeDialog(dialog.current, close)}
         >
           <Icon name="close" />
         </button>
@@ -145,7 +146,7 @@ export function ReviewForm({
             <Icon name="check" size={30} />
           </span>
           <p role="status">{success}</p>
-          <button className="primary-button" onClick={() => dialog.current?.close()}>
+          <button className="primary-button" onClick={() => closeDialog(dialog.current, close)}>
             完成
           </button>
         </div>
@@ -218,7 +219,7 @@ export function ReviewForm({
               type="button"
               className="secondary-button"
               disabled={sending}
-              onClick={() => dialog.current?.close()}
+              onClick={() => closeDialog(dialog.current, close)}
             >
               稍后再写
             </button>

@@ -176,8 +176,14 @@ export function unifyCourseNumerals(value: string) {
   const unified = nfkc
     .replace(/\(([一二三四五六上下])\)/g, (_, ch: string) => chinesePartNumbers[ch] ?? ch)
     .replace(/\((iii|ii|iv|vi|i|v)\)/g, (_, rom: string) => romanPartNumbers[rom] ?? rom)
-    .replace(/(?<=[\u3400-\u9fff\d\)])(iii|ii|iv|vi|i|v)(?=$|[^a-z])/g, (_, rom: string) => romanPartNumbers[rom] ?? rom)
-    .replace(/(?<=[\u3400-\u9fffa-z\d])([一二三四五六上下])$/g, (_, ch: string) => chinesePartNumbers[ch] ?? ch);
+    .replace(
+      /([\u3400-\u9fff\d\)])(iii|ii|iv|vi|i|v)(?=$|[^a-z])/g,
+      (_, prefix: string, rom: string) => prefix + (romanPartNumbers[rom] ?? rom),
+    )
+    .replace(
+      /([\u3400-\u9fffa-z\d])([一二三四五六上下])$/g,
+      (_, prefix: string, ch: string) => prefix + (chinesePartNumbers[ch] ?? ch),
+    );
   return unified.replace(punctuationPattern, '');
 }
 

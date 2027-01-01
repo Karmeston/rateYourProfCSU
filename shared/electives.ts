@@ -7,7 +7,7 @@ export const electiveTypes = {
 export type ElectiveType = keyof typeof electiveTypes;
 export type ElectiveTypeFilter = ElectiveType | 'unknown' | '';
 export function isElectiveTypeFilter(value: string): value is ElectiveTypeFilter {
-  return value === '' || value === 'unknown' || Object.hasOwn(electiveTypes, value);
+  return value === '' || value === 'unknown' || Object.prototype.hasOwnProperty.call(electiveTypes, value);
 }
 
 export type Evidence = { sourceUrl: string; sourceLabel: string; sourceLocator: string };

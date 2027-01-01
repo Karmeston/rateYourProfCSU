@@ -8,6 +8,7 @@ import {
   type ReviewScaleKey,
 } from '../shared/community';
 import { send } from './visitor';
+import { closeDialog, openDialog, randomUuid } from './compat';
 import { Icon } from './icons';
 
 export function CommunityDialog({
@@ -23,7 +24,7 @@ export function CommunityDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    dialog.current?.showModal();
+    openDialog(dialog.current);
   }, []);
   return (
     <dialog
@@ -41,7 +42,7 @@ export function CommunityDialog({
           className="icon-button"
           aria-label="关闭表单"
           disabled={busy}
-          onClick={() => dialog.current?.close()}
+          onClick={() => closeDialog(dialog.current, close)}
         >
           <Icon name="close" />
         </button>
@@ -220,7 +221,7 @@ function ReportForm({ endpoint, close }: { endpoint: string; close: () => void }
   const [message, setMessage] = useState('');
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
-  const request = useRef(crypto.randomUUID());
+  const request = useRef(randomUuid());
   const lock = useRef(false);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -253,7 +254,7 @@ function ReportForm({ endpoint, close }: { endpoint: string; close: () => void }
               disabled={busy}
               onChange={(event) => {
                 setReason(event.target.value as keyof typeof reportReasons);
-                request.current = crypto.randomUUID();
+                request.current = randomUuid();
               }}
             >
               {Object.entries(reportReasons).map(([value, label]) => (
@@ -272,7 +273,7 @@ function ReportForm({ endpoint, close }: { endpoint: string; close: () => void }
               disabled={busy}
               onChange={(event) => {
                 setDetails(event.target.value);
-                request.current = crypto.randomUUID();
+                request.current = randomUuid();
               }}
             />
           </label>

@@ -68,7 +68,8 @@ export function catalogHref(filters: CatalogFilters, patch: Partial<CatalogFilte
   if (value.program) query.set('program', value.program);
   if (value.sort !== 'default') query.set('sort', value.sort);
   if (value.offset) query.set('offset', String(value.offset));
-  return `#/courses${query.size ? `?${query}` : ''}`;
+  const qs = query.toString();
+  return `#/courses${qs ? `?${qs}` : ''}`;
 }
 
 export function parseRoute(hash: string): Route {
@@ -141,7 +142,7 @@ export function parseRoute(hash: string): Route {
     !['', 'major', 'elective', 'unknown'].includes(category) ||
     !isElectiveTypeFilter(electiveType) ||
     (electiveType && category && category !== 'elective') ||
-    !Object.hasOwn(courseSorts, sort) ||
+    !Object.prototype.hasOwnProperty.call(courseSorts, sort) ||
     program.length > 100 ||
     program.includes('\0') ||
     (params.has('program') && !program.trim()) ||

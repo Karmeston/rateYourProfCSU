@@ -12,6 +12,7 @@ import { AdminFailure, AdminRequestError, adminRequest } from './admin-api';
 import { ContextLine, DimensionsLine } from './community-forms';
 import { SupplementFilesList, SupplementMetaTags } from './supplement-files-list';
 import { PageNumber } from './ui';
+import { randomUuid } from './compat';
 
 export function AdminContent({ kind, relogin }: { kind: ModerationKind; relogin: () => void }) {
   const isQueue = kind === 'report' || kind === 'feedback';
@@ -116,10 +117,10 @@ function AdminContentItem({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [status, setStatus] = useState<number>();
-  const request = useRef(crypto.randomUUID()),
+  const request = useRef(randomUuid()),
     lock = useRef(false);
   function edited() {
-    request.current = crypto.randomUUID();
+    request.current = randomUuid();
     setError('');
     setStatus(undefined);
   }

@@ -9,7 +9,7 @@ export function fileExtension(name: string) {
 
 export function validateSelectedFile(file: Pick<File, 'name' | 'size'>): string | null {
   const ext = fileExtension(file.name);
-  if (!Object.hasOwn(attachmentMimeTypes, ext))
+  if (!Object.prototype.hasOwnProperty.call(attachmentMimeTypes, ext))
     return `“${file.name}”格式不支持（支持 PDF、JPG/PNG/WebP、Word、PPT、ZIP）。`;
   if (file.size <= 0) return `“${file.name}”内容为空。`;
   if (file.size > maxSupplementFileBytes) return `“${file.name}”超过 15 MB 上限。`;

@@ -24,7 +24,7 @@ export function readSupplementDraft(value: string | null): SupplementDraft | nul
       typeof draft.id !== 'string' ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(draft.id) ||
       typeof draft.kind !== 'string' ||
-      !Object.hasOwn(supplementKinds, draft.kind) ||
+      !Object.prototype.hasOwnProperty.call(supplementKinds, draft.kind) ||
       typeof draft.body !== 'string' ||
       draft.body.length > 2000 ||
       draft.body.includes('\0') ||

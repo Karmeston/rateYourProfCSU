@@ -1,3 +1,5 @@
+import { timeoutSignal } from './compat';
+
 export class AdminRequestError extends Error {
   constructor(
     message: string,
@@ -13,7 +15,7 @@ export async function adminRequest<T>(path: string, body: unknown): Promise<T> {
     cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(20000),
+    signal: timeoutSignal(20000),
   });
   if (!response.ok) {
     const data = (await response.json().catch(() => null)) as { error?: string } | null;

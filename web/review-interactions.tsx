@@ -1,6 +1,7 @@
 import { communityPageSize, type ReviewStats, type ReplyPage } from '../shared/community';
 import { useEffect, useRef, useState } from 'react';
 import { send, SubmissionError } from './visitor';
+import { randomUuid } from './compat';
 import { Icon } from './icons';
 import { useData } from './use-data';
 import { ReportButton } from './community-forms';
@@ -20,7 +21,7 @@ function ReplyPanel({
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState('');
-  const requestId = useRef(crypto.randomUUID());
+  const requestId = useRef(randomUuid());
   const busy = useRef(false);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -35,7 +36,7 @@ function ReplyPanel({
       });
       onPosted(result.replyCount);
       setBody('');
-      requestId.current = crypto.randomUUID();
+      requestId.current = randomUuid();
       setOffset(Math.floor(Math.max(0, result.replyCount - 1) / communityPageSize) * communityPageSize);
       retry();
       setMessage('回复已发布。');
@@ -105,7 +106,7 @@ function ReplyPanel({
             disabled={sending}
             onChange={(event) => {
               setBody(event.target.value);
-              requestId.current = crypto.randomUUID();
+              requestId.current = randomUuid();
               setMessage('');
             }}
           />

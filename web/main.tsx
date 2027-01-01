@@ -2,18 +2,21 @@ import { Component, type ReactNode, useMemo, lazy, Suspense, useEffect, useRef, 
 import { createRoot } from 'react-dom/client';
 import './style.css';
 import { Catalog } from './catalog';
+import { Detail } from './detail';
 import { parseRoute } from './routing';
 import { EmptyState } from './ui';
 import { recordPageView } from './traffic';
 import { staticDirectoryEnabled } from './directory-data';
 
 const Admin = lazy(() => import('./admin'));
-const Detail = lazy(() => import('./detail').then((module) => ({ default: module.Detail })));
 const Feedback = lazy(() => import('./feedback'));
 
 class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: unknown) {
+    console.error('Page render error:', error);
+  }
 
   render() {
     if (!this.state.failed) return this.props.children;

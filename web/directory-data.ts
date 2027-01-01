@@ -13,6 +13,7 @@ import {
   sameNameCourses,
 } from '../shared/course-directory';
 import { pageSize, type CatalogRoute } from './routing';
+import { timeoutSignal } from './compat';
 import { useData } from './use-data';
 
 // Development can use a small or empty local D1 without pointing at production course IDs.
@@ -84,7 +85,7 @@ let cachedDirectory: LoadedDirectory | undefined;
 let loadedDirectory: Promise<LoadedDirectory> | undefined;
 function loadDirectory() {
   if (loadedDirectory) return loadedDirectory;
-  loadedDirectory = fetch(snapshotUrl, { signal: AbortSignal.timeout(20000) })
+  loadedDirectory = fetch(snapshotUrl, { signal: timeoutSignal(20000) })
     .then((response) => {
       if (!response.ok) throw new Error('Directory unavailable');
       return response.json() as Promise<DirectorySnapshot>;

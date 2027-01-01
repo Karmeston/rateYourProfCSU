@@ -1,6 +1,7 @@
 import './styles/feedback.css';
 import { useEffect, useRef, useState } from 'react';
 import { SubmissionError, send } from './visitor';
+import { randomUuid } from './compat';
 
 const githubIssuesUrl = 'https://github.com/Karmeston/rateYourProfCSU/issues';
 const feedbackEmail = 'karmeston@gmail.com';
@@ -12,7 +13,7 @@ export default function Feedback() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
-  const request = useRef(crypto.randomUUID());
+  const request = useRef(randomUuid());
   const lock = useRef(false);
 
   useEffect(() => {
@@ -22,7 +23,7 @@ export default function Feedback() {
   }, [copied]);
 
   function edited() {
-    request.current = crypto.randomUUID();
+    request.current = randomUuid();
     setError('');
   }
 
@@ -54,7 +55,7 @@ export default function Feedback() {
   }
 
   function resetForm() {
-    request.current = crypto.randomUUID();
+    request.current = randomUuid();
     setTarget('');
     setBody('');
     setError('');
