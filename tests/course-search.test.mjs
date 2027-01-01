@@ -76,3 +76,12 @@ test('支持罗马数字/中文数字归一、多词组合、跳字子序列与�
   const nonAi = find('aid');
   assert.ok(!nonAi.some((name) => name === '人工智能'));
 });
+
+test('公选课 MOOC 标注完整并支持直接搜索 mooc / 网课', () => {
+  const moocs = directory.courses.filter((c) => c.isMooc);
+  assert.equal(moocs.length, 18);
+  assert.ok(moocs.every((c) => c.category === 'elective' && (c.moocPlatform === '超星' || c.moocPlatform === '智慧树')));
+  assert.equal(searchDirectory(directory, { ...defaultFilters, q: 'mooc' }, 24).total, 18);
+  const online = searchDirectory(directory, { ...defaultFilters, q: '网课' }, 24);
+  assert.ok(online.courses.slice(0, 18).every((c) => c.isMooc));
+});

@@ -29,6 +29,9 @@ export function CourseCard({
           {course.category === 'elective' && course.electiveType && (
             <span className="elective-type-label">{electiveTypes[course.electiveType]}</span>
           )}
+          {course.category === 'elective' && course.isMooc && (
+            <span className="mooc-badge">MOOC</span>
+          )}
         </div>
       )}
       <div className="card-content">

@@ -2,6 +2,17 @@
   color: var(--muted);
   font-size: 0.75rem;
 }
+.mooc-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.48rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #16528e;
+  background: #eaf3fc;
+  border: 1px solid #c5ddf5;
+}
 .course-relations {
   padding-block: 0.2rem 1rem;
   margin-bottom: 0.4rem;

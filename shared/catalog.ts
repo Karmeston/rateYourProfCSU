@@ -22,6 +22,8 @@ export type Course = {
   category: CourseCategory | null;
   electiveType: ElectiveType | null;
   departmentSourceYear: number | null;
+  isMooc?: boolean;
+  moocPlatform?: string | null;
 };
 export type CoursePage = Course & {
   elective: ElectiveDetails | null;

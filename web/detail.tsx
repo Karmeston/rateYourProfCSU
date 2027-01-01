@@ -75,6 +75,17 @@ export function Detail({ id, from }: { id: string; from: string }) {
                     {course.electiveType ? electiveTypes[course.electiveType] : '类别待核实'}
                   </span>
                 )}
+                {course.category === 'elective' &&
+                  (course.isMooc || course.elective?.offerings.some((o) => o.mode === 'mooc')) && (
+                    <span className="mooc-badge">
+                      {(() => {
+                        const platform =
+                          course.moocPlatform ??
+                          course.elective?.offerings.find((o) => o.mode === 'mooc')?.platform;
+                        return platform ? `网上MOOC · ${platform}` : '网上MOOC';
+                      })()}
+                    </span>
+                  )}
                 {course.id < 0 && <span className="demo-badge">虚构演示数据</span>}
               </div>
               <h1>{course.name}</h1>

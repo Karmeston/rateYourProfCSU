@@ -12,6 +12,7 @@ export type DirectorySnapshot = {
   version: 2;
   departments: string[];
   courses: [id: number, name: string, code: string | null, department: number, category: CourseCategory | null, electiveType: ElectiveType | null][];
+  mooc?: [id: number, platform: string | null][];
   programs: [name: string, versions: [year: number | null, courseIds: number[]][]][];
   colleges: [name: string, programs: [name: string, versions: [year: number | null, courseIds?: number[]][]][]][];
 };
@@ -40,10 +41,21 @@ const searchText = normalizeSearchText;
 export function openDirectory(snapshot: DirectorySnapshot) {
   if (snapshot.version !== 2) throw new Error('Unsupported course directory');
   const departments = snapshot.departments.map((name) => ({ name, count: 0 }));
+  const moocById = new Map(snapshot.mooc ?? []);
   const courses = snapshot.courses.map(([id, name, code, index, category, electiveType]) => {
     const department = departments[index];
     department.count++;
-    return { id, name, code, department: department.name, category, electiveType };
+    const isMooc = moocById.has(id);
+    const moocPlatform = moocById.get(id) ?? null;
+    return {
+      id,
+      name,
+      code,
+      department: department.name,
+      category,
+      electiveType,
+      ...(isMooc ? { isMooc: true, moocPlatform } : {}),
+    };
   });
   const programs = new Map(
     snapshot.programs.map(([name, versions]) => [
@@ -144,6 +156,7 @@ export function searchDirectory(
   const members = planCourseIds(directory, { college, program });
   const query = prepareCourseQuery(q);
   const term = query.term;
+  const moocQuery = term === 'mooc' || term === '网课' || term === '网上mooc';
   const aliases = new Set<string>(aliasCodesForQuery(term));
   const exactAliases = new Set<string>(courseAliases.filter((row) => row.alias === term).map((row) => row.code));
   const scores = term ? new Map<number, number>() : null;
@@ -156,11 +169,14 @@ export function searchDirectory(
     )
       return false;
     if (!term) return true;
-    const score = scoreCourseMatch(query, searchTerms.get(course.id)!, {
-      code: course.code,
-      aliasCodes: aliases,
-      exactAliasCodes: exactAliases,
-    });
+    const score =
+      moocQuery && course.isMooc
+        ? 0
+        : scoreCourseMatch(query, searchTerms.get(course.id)!, {
+            code: course.code,
+            aliasCodes: aliases,
+            exactAliasCodes: exactAliases,
+          });
     if (score === null) return false;
     scores!.set(course.id, score);
     return true;

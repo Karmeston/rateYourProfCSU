@@ -112,21 +112,28 @@ export function readPublicDirectory(db, { plans = [], official = [] } = {}) {
       keptPrograms.get(program).set(year, programs.get(program).get(year));
     }
   }
+  const mooc = db.prepare(`SELECT o.course_id AS id, o.platform FROM elective_course_offerings o
+    JOIN courses c ON c.id=o.course_id
+    WHERE c.is_listed=1 AND c.category='elective' AND o.mode='mooc'
+    GROUP BY o.course_id ORDER BY o.course_id`).all()
+    .map(({ id, platform }) => [id, platform]);
   return {
     version: 2,
     departments,
     courses: courses.map(({ id, name, code, department, category, electiveType }) =>
       [id, name, code, departmentIndices.get(department), category, electiveType]),
+    ...(mooc.length ? { mooc } : {}),
     programs: [...keptPrograms].map(([program, years]) => [program, [...years]]),
     colleges: [...colleges].sort(([a], [b]) => a.localeCompare(b, 'zh-CN'))
       .map(([college, members]) => [college, [...members]]),
   };
 }
 
-function serializeDirectory({ version, departments, courses, programs, colleges }) {
+function serializeDirectory({ version, departments, courses, mooc, programs, colleges }) {
   // Keep each row compact while letting Git show additions and edits individually.
   const lines = (rows) => rows.map((row) => JSON.stringify(row)).join(',\n');
-  return `{"version":${version},"departments":${JSON.stringify(departments)},"courses":[\n${lines(courses)}\n],"programs":[\n${lines(programs)}\n],"colleges":[\n${lines(colleges)}\n]}\n`;
+  const moocPart = mooc?.length ? `,"mooc":[\n${lines(mooc)}\n]` : '';
+  return `{"version":${version},"departments":${JSON.stringify(departments)},"courses":[\n${lines(courses)}\n]${moocPart},"programs":[\n${lines(programs)}\n],"colleges":[\n${lines(colleges)}\n]}\n`;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
