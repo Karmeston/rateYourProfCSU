@@ -38,7 +38,17 @@ export const courseShortAliases: readonly AliasRule[] = [
   { keys: ['军理'], targets: ['军事理论'], allowPrefix: true },
   { keys: ['军训'], targets: ['军事技能'], allowPrefix: true },
   { keys: ['大心', '心理'], targets: ['大学生心理健康教育', '心理健康'], allowPrefix: true },
-  { keys: ['马原', '马哲'], targets: ['马克思主义'], allowPrefix: true },
+  { keys: ['毛概'], targets: ['毛泽东思想和中国特色社会主义理论体系概论'], allowPrefix: true },
+  { keys: ['习概', '习思想', '新思想'], targets: ['习近平新时代中国特色社会主义思想概论'], allowPrefix: true },
+  { keys: ['马原'], targets: ['马克思主义基本原理'], allowPrefix: true },
+  { keys: ['马哲'], targets: ['马克思主义哲学', '马克思主义'], allowPrefix: true },
+  { keys: ['纲要', '史纲', '近代史', '近现代史'], targets: ['中国近现代史纲要'], allowPrefix: true },
+  { keys: ['思修', '道法'], targets: ['思想道德与法治'], allowPrefix: true },
+  { keys: ['形策', '形势政策'], targets: ['形势与政策'], allowPrefix: true },
+  { keys: ['四史'], targets: ['四史专题', '中国共产党的历史', '新中国史', '改革开放史', '社会主义发展史'], allowPrefix: true },
+  { keys: ['党史'], targets: ['中国共产党的历史'], allowPrefix: true },
+  { keys: ['习经济'], targets: ['习近平经济思想概论'], allowPrefix: true },
+  { keys: ['习法治'], targets: ['习近平法治思想概论'], allowPrefix: true },
   { keys: ['大计基', '计基'], targets: ['计算机基础', '计算机程序设计基础'], allowPrefix: true },
 
   // 计算机、软件、自动化、电子信息
@@ -382,13 +392,16 @@ export function scoreCourseMatch(
 ): number | null {
   if (!query.term) return 0;
 
-  // Tier 0: exact match on name, code, unified numeral name, or exact historical code alias
+  // Tier 0: exact match on name, code, unified numeral name, exact historical code alias, or exact shorthand target
   if (
     indexed.name === query.term ||
     indexed.code === query.term ||
     (query.compact && indexed.compact === query.compact) ||
     (query.numeral && indexed.numeral === query.numeral) ||
-    options.exactAliasCodes.has(options.code ?? '')
+    options.exactAliasCodes.has(options.code ?? '') ||
+    query.expanded.some(
+      (exp) => exp.exact && (indexed.compact === exp.compact || indexed.numeral === exp.numeral),
+    )
   ) {
     return 0;
   }
