@@ -57,9 +57,7 @@ export function SupplementForm({
       draft.kind !== 'materials' ||
       !!draft.examKind ||
       draft.hasAnswer === true ||
-      !!draft.sourceUrl ||
-      !!draft.term ||
-      !!draft.teacherName,
+      !!draft.sourceUrl,
   );
   const [busy, setBusy] = useState(false),
     [done, setDone] = useState(false),
@@ -282,6 +280,7 @@ export function SupplementForm({
               placeholder="如：2025 秋期末 A 卷（含答案）"
             />
           </label>
+          <ContextFields value={draft} disabled={busy || !!savedRecordId} change={update} />
           <details
             className="review-context supplement-extra"
             open={extraOpen}
@@ -350,7 +349,6 @@ export function SupplementForm({
                   placeholder="https://…"
                 />
               </label>
-              <ContextFields value={draft} disabled={busy || !!savedRecordId} change={update} />
             </div>
           </details>
           {error && (

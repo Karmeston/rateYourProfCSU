@@ -53,15 +53,14 @@ export function ReviewForm({
     dialog.current?.showModal();
     return () => controller.current?.abort();
   }, []);
-  const hasOptional = !!(
-    draft.term ||
-    draft.teacherName ||
+  const hasDimensions = !!(
     draft.grading != null ||
     draft.difficulty != null ||
     draft.workload != null ||
     draft.recommended != null
   );
-  const [optionalOpen, setOptionalOpen] = useState(hasOptional);
+  const hasOptional = !!(draft.term || draft.teacherName || hasDimensions);
+  const [optionalOpen, setOptionalOpen] = useState(hasDimensions);
   useEffect(() => {
     try {
       if (submitted || (!draft.rating && !draft.body && !hasOptional))
@@ -156,6 +155,7 @@ export function ReviewForm({
             <Icon name="book" size={17} />
             {name}
           </p>
+          <ContextFields value={draft} change={update} disabled={sending} />
           <fieldset className="rating-picker" disabled={sending}>
             <legend>
               你的整体评分 <span>必填</span>
@@ -205,9 +205,8 @@ export function ReviewForm({
             open={optionalOpen}
             onToggle={(event) => setOptionalOpen(event.currentTarget.open)}
           >
-            <summary>补充评分维度与选课背景（选填）</summary>
+            <summary>分项评分（选填）</summary>
             <DimensionFields value={draft} change={update} disabled={sending} />
-            <ContextFields value={draft} change={update} disabled={sending} />
           </details>
           {error && (
             <p className="form-error" role="alert">

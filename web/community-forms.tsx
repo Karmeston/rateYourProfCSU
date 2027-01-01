@@ -61,17 +61,25 @@ export function ContextFields({
   disabled?: boolean;
 }) {
   const year = new Date().getFullYear();
-  const terms = Array.from({ length: 11 }, (_, offset) => [
-    `${year - offset}-2`,
-    `${year - offset}-1`,
-  ]).flat();
-  if (value.term && !terms.includes(value.term)) terms.unshift(value.term);
+  const normalizedTerm = value.term ? `${value.term.slice(0, 4)}-1` : '';
+  const terms = Array.from({ length: 11 }, (_, offset) => `${year - offset}-1`);
+  if (normalizedTerm && !terms.includes(normalizedTerm)) terms.unshift(normalizedTerm);
   return (
     <div className="context-fields">
       <label>
-        学年学期（选填）
+        任课教师（选填）
+        <input
+          value={value.teacherName ?? ''}
+          maxLength={80}
+          disabled={disabled}
+          onChange={(event) => change({ teacherName: event.target.value || null })}
+          placeholder="填写任课教师姓名"
+        />
+      </label>
+      <label>
+        年份（选填）
         <select
-          value={value.term ?? ''}
+          value={normalizedTerm}
           disabled={disabled}
           onChange={(event) => change({ term: event.target.value || null })}
         >
@@ -83,16 +91,6 @@ export function ContextFields({
           ))}
         </select>
       </label>
-      <label>
-        任课教师（选填）
-        <input
-          value={value.teacherName ?? ''}
-          maxLength={80}
-          disabled={disabled}
-          onChange={(event) => change({ teacherName: event.target.value || null })}
-          placeholder="填写你上课时的教师"
-        />
-      </label>
     </div>
   );
 }
@@ -100,7 +98,7 @@ export function ContextFields({
 export function ContextLine({ term, teacherName }: Partial<ReviewContext>) {
   return term || teacherName ? (
     <p className="fine-print">
-      {[term && termLabel(term), teacherName && `任课教师：${teacherName}`]
+      {[teacherName && `任课教师：${teacherName}`, term && termLabel(term)]
         .filter(Boolean)
         .join(' · ')}{' '}
       · 同学自述

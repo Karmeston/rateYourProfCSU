@@ -15,11 +15,16 @@ test('手机搜索、评价修改与撤回、返回保留搜索条件', async ({
   for (const edit of [false, true]) {
     await button(page, edit ? '修改我的评价' : '写评价').click();
     const dialog = page.locator('dialog[open]');
+    if (!edit) {
+      await dialog.getByLabel('任课教师（选填）').fill('王老师');
+      await dialog.getByLabel('年份（选填）').selectOption({ label: '2026年' });
+    }
     await dialog.getByLabel('5 星', { exact: true }).click();
     await dialog.locator('textarea').fill(edit ? '课程内容很充实，例题丰富' : '课程内容很充实');
     await button(dialog, edit ? '保存修改' : '发布评价').click();
     await button(dialog, '完成').click();
   }
+  await expect(page.getByText(/任课教师：王老师 · 2026年/).first()).toBeVisible();
   await button(page, '撤回评价').click();
   await button(page, '确认撤回').click();
   await expect(page.getByText(/已撤回，不计入评分/)).toBeVisible();

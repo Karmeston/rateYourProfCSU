@@ -148,8 +148,7 @@ export type ReplyPage = {
 };
 
 export function termLabel(term: string) {
-  const year = Number(term.slice(0, 4));
-  return `${year}—${year + 1}学年${term.endsWith('1') ? '第一' : '第二'}学期`;
+  return `${term.slice(0, 4)}年`;
 }
 export function validTerm(value: unknown) {
   return value === null || (typeof value === 'string' && /^20\d{2}-[12]$/.test(value));
