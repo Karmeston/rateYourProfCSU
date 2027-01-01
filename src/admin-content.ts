@@ -66,18 +66,22 @@ export async function contentPage(
   status: string,
   q: string,
   offset: number,
+  courseId?: number,
 ) {
   const where = `(?='all' OR r.status=?) AND (instr(lower(r.body),lower(?))>0 OR instr(lower(coalesce(c.name,'')),lower(?))>0)`;
   const reportWhere = `(?='all' OR r.status=?) AND instr(lower(r.details),lower(?))>0`;
   const feedbackWhere = `(?='all' OR r.status=?) AND (instr(lower(r.body),lower(?))>0 OR instr(lower(coalesce(r.target,'')),lower(?))>0)`;
-  const bindings = kind === 'report' ? [status, status, q] : [status, status, q, q];
+  const bindings: (string | number)[] =
+    kind === 'report' ? [status, status, q] : [status, status, q, q];
   const active =
     status === 'pending' && kind !== 'report' && kind !== 'feedback'
       ? ` AND ${kind.endsWith('reply') ? 'p' : 'r'}.withdrawn_at IS NULL${kind.startsWith('teacher') ? '' : ' AND c.is_listed=1'}`
       : '';
+  const courseClause = kind === 'supplement' && courseId !== undefined ? ' AND r.course_id=?' : '';
+  if (courseClause) bindings.push(courseId!);
   const whereClause =
     kind === 'report' ? reportWhere : kind === 'feedback' ? feedbackWhere : where;
-  const query = `${selectContent(kind)} WHERE ${whereClause}${active}`;
+  const query = `${selectContent(kind)} WHERE ${whereClause}${active}${courseClause}`;
   const [rows, count] = await db.batch([
     db.prepare(`${query} ORDER BY r.created_at,r.id LIMIT 21 OFFSET ?`).bind(...bindings, offset),
     db.prepare(`SELECT count(*) AS total FROM (${query})`).bind(...bindings),
@@ -88,6 +92,7 @@ export async function contentPage(
       ? await listSupplementFiles(
           db,
           pageRows.map((row) => String(row.id)),
+          true,
         )
       : undefined;
   return {
@@ -103,6 +108,6 @@ export async function contentItem(db: D1Database, kind: ModerationKind, id: stri
     .bind(id)
     .first<Record<string, unknown>>();
   if (!row) return null;
-  const files = kind === 'supplement' ? await listSupplementFiles(db, [id]) : undefined;
+  const files = kind === 'supplement' ? await listSupplementFiles(db, [id], true) : undefined;
   return decorate(kind, row, files);
 }

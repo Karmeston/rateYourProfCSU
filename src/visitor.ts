@@ -10,10 +10,12 @@ export type AppEnv = {
     VISITOR_SECRET?: string;
     ADMIN_PASSWORD_HASH?: string;
     ADMIN_SESSION_SECRET?: string;
+    ADMIN_AGENT_TOKEN?: string;
   };
   Variables: {
     visitorId: string | undefined;
     adminId?: string;
+    adminActor?: 'admin' | 'agent';
     serviceEvent?: ServiceEvent;
     quotaRecorded?: boolean;
     readReservation?: ReadReservation;

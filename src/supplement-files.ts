@@ -11,6 +11,7 @@ type StoredFileRow = {
   content_type: string;
   size_bytes: number;
   created_at: string;
+  sha256?: string;
 };
 
 export type StoredFileAccess = {
@@ -238,7 +239,10 @@ export async function prepareAttachment(request: Request, name: string): Promise
   };
 }
 
-export function formatSupplementFile(row: Omit<StoredFileRow, 'supplement_id'>): SupplementFile {
+export function formatSupplementFile(
+  row: Omit<StoredFileRow, 'supplement_id'>,
+  includeHash = false,
+): SupplementFile {
   return {
     id: row.id,
     originalName: row.original_name,
@@ -246,15 +250,20 @@ export function formatSupplementFile(row: Omit<StoredFileRow, 'supplement_id'>):
     sizeBytes: row.size_bytes,
     previewable: inlinePreviewMimeTypes.has(row.content_type),
     created_at: row.created_at,
+    ...(includeHash && row.sha256 ? { sha256: row.sha256 } : {}),
   };
 }
 
-export async function listSupplementFiles(db: D1Database, supplementIds: string[]) {
+export async function listSupplementFiles(
+  db: D1Database,
+  supplementIds: string[],
+  includeHash = false,
+) {
   const bySupplement = new Map<string, SupplementFile[]>();
   if (!supplementIds.length) return bySupplement;
   const rows = await db
     .prepare(
-      `SELECT id, supplement_id, original_name, content_type, size_bytes, created_at
+      `SELECT id, supplement_id, original_name, content_type, size_bytes, created_at${includeHash ? ', sha256' : ''}
       FROM course_supplement_files
       WHERE supplement_id IN (SELECT value FROM json_each(?)) AND deleted_at IS NULL AND storage_state='ready'
       ORDER BY position ASC, created_at ASC, id ASC`,
@@ -263,7 +272,7 @@ export async function listSupplementFiles(db: D1Database, supplementIds: string[
     .all<StoredFileRow>();
   for (const row of rows.results) {
     const list = bySupplement.get(row.supplement_id) ?? [];
-    list.push(formatSupplementFile(row));
+    list.push(formatSupplementFile(row, includeHash));
     bySupplement.set(row.supplement_id, list);
   }
   return bySupplement;

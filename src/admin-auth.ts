@@ -26,14 +26,44 @@ export function adminConfigured(c: AdminContext) {
   );
 }
 export function checkAdminWrite(c: AdminContext) {
-  if (
-    c.req.header('Origin') !== new URL(c.req.url).origin ||
-    c.req.header('Sec-Fetch-Site') === 'cross-site'
-  )
-    return c.json({ error: '不支持跨站管理操作' }, 403);
+  if (c.get('adminActor') !== 'agent') {
+    if (
+      c.req.header('Origin') !== new URL(c.req.url).origin ||
+      c.req.header('Sec-Fetch-Site') === 'cross-site'
+    )
+      return c.json({ error: '不支持跨站管理操作' }, 403);
+  }
   if (c.req.header('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json')
     return c.json({ error: '请使用JSON提交' }, 415);
   return null;
+}
+async function constantTimeSecretMatch(candidate: string, expected: string) {
+  const encode = new TextEncoder();
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest('SHA-256', encode.encode(candidate)),
+    crypto.subtle.digest('SHA-256', encode.encode(expected)),
+  ]);
+  const bytesA = new Uint8Array(a);
+  const bytesB = new Uint8Array(b);
+  let diff = 0;
+  for (let i = 0; i < bytesA.length; i++) diff |= bytesA[i] ^ bytesB[i];
+  return diff === 0;
+}
+export async function readAdminAuth(
+  c: AdminContext,
+): Promise<{ id: string; actor: 'admin' | 'agent' } | undefined> {
+  const authorization = c.req.header('Authorization');
+  if (authorization !== undefined) {
+    const token = c.env.ADMIN_AGENT_TOKEN;
+    if (!settings(c).allowed || typeof token !== 'string' || token.length < 32) return undefined;
+    const match = /^Bearer\s+(\S+)$/.exec(authorization.trim());
+    if (!match || match[1].length < 32 || match[1].length > 512) return undefined;
+    return (await constantTimeSecretMatch(match[1], token))
+      ? { id: 'agent', actor: 'agent' }
+      : undefined;
+  }
+  const id = await readAdmin(c);
+  return id ? { id, actor: 'admin' } : undefined;
 }
 export async function managementNetworkKey(c: AdminContext) {
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(c.req.url).hostname);

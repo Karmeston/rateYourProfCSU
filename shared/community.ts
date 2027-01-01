@@ -33,6 +33,7 @@ export type SupplementFile = {
   sizeBytes: number;
   previewable: boolean;
   created_at: string;
+  sha256?: string;
 };
 export const reportReasons = {
   spam: '广告或重复内容',

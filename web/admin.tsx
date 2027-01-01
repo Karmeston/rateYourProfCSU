@@ -174,7 +174,7 @@ function Audit({ relogin }: { relogin: () => void }) {
                 </strong>
                 <p className="review-body">{row.reason}</p>
                 <p className="fine-print">
-                  {row.actor === 'admin' ? '网页管理' : '命令行'} ·{' '}
+                  {row.actor === 'admin' ? '网页管理' : row.actor === 'agent' ? '自动代理' : '命令行'} ·{' '}
                   {new Date(row.created_at).toLocaleString('zh-CN')} ·{' '}
                   {row.target_revision === null ? '历史记录' : `版本 ${row.target_revision}`}
                 </p>

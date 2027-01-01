@@ -1,6 +1,12 @@
 import type { Course, CourseCatalog, CourseCatalogPage, CourseCategory, CourseSummary } from './catalog.ts';
 import { electiveTypes, type ElectiveType } from './electives.ts';
 import { aliasCodesForQuery, courseAliases } from './course-aliases.ts';
+import {
+  indexCourseText,
+  normalizeSearchText,
+  prepareCourseQuery,
+  scoreCourseMatch,
+} from './course-search.ts';
 
 export type DirectorySnapshot = {
   version: 2;
@@ -29,7 +35,7 @@ export const listElectiveTypes = (used: ReadonlySet<string | null>) =>
 export type CourseRating = [id: number, average: number, count: number];
 export type PlanRef = { college: string; program: string; year: number | null };
 export type DirectoryCourse = Omit<Course, 'departmentSourceYear'>;
-const searchText = (value: string) => value.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+const searchText = normalizeSearchText;
 
 export function openDirectory(snapshot: DirectorySnapshot) {
   if (snapshot.version !== 2) throw new Error('Unsupported course directory');
@@ -59,9 +65,7 @@ export function openDirectory(snapshot: DirectorySnapshot) {
   const collegeFacets = snapshot.colleges.map(([name, members]) => ({
     name, programs: members.map(([name, years]) => ({ name, years: years.map(([year]) => year) })),
   }));
-  const searchTerms = new Map(courses.map((course) => [
-    course.id, { name: searchText(course.name), code: searchText(course.code ?? '') },
-  ]));
+  const searchTerms = new Map(courses.map((course) => [course.id, indexCourseText(course)]));
   // Latest major plans (minors excluded) that list each course, under the college that runs the plan.
   const planIndex = new Map<number, PlanRef[]>();
   for (const [college, members] of colleges) {
@@ -138,27 +142,35 @@ export function searchDirectory(
   const { courses, searchTerms } = directory;
   const { q, college = '', program, category, department, electiveType, sort, offset } = filters;
   const members = planCourseIds(directory, { college, program });
-  const term = searchText(q);
+  const query = prepareCourseQuery(q);
+  const term = query.term;
   const aliases = new Set<string>(aliasCodesForQuery(term));
-  const matched = courses.filter((course) =>
-    (!members || members.has(course.id)) &&
-    (!category || course.category === (category === 'unknown' ? null : category)) &&
-    (!department || course.department === department) &&
-    (!electiveType || course.electiveType === (electiveType === 'unknown' ? null : electiveType)) &&
-    (!term || searchTerms.get(course.id)!.name.includes(term) || searchTerms.get(course.id)!.code.includes(term) || aliases.has(course.code ?? '')),
-  );
+  const exactAliases = new Set<string>(courseAliases.filter((row) => row.alias === term).map((row) => row.code));
+  const scores = term ? new Map<number, number>() : null;
+  const matched = courses.filter((course) => {
+    if (
+      (members && !members.has(course.id)) ||
+      (category && course.category !== (category === 'unknown' ? null : category)) ||
+      (department && course.department !== department) ||
+      (electiveType && course.electiveType !== (electiveType === 'unknown' ? null : electiveType))
+    )
+      return false;
+    if (!term) return true;
+    const score = scoreCourseMatch(query, searchTerms.get(course.id)!, {
+      code: course.code,
+      aliasCodes: aliases,
+      exactAliasCodes: exactAliases,
+    });
+    if (score === null) return false;
+    scores!.set(course.id, score);
+    return true;
+  });
   const byId = new Map(ratings.map(([id, average, reviewCount]) => [id, { average, reviewCount }]));
   const average = (course: DirectoryCourse) => byId.get(course.id)?.average ?? -1;
   const count = (course: DirectoryCourse) => byId.get(course.id)?.reviewCount ?? 0;
   if (sort === 'default' && term) {
     const preferred = myPlan ? planCourseIds(directory, myPlan) : null;
-    const exactAliases = new Set<string>(courseAliases.filter((row) => row.alias === term).map((row) => row.code));
-    const relevance = (course: DirectoryCourse) => {
-      const { name, code } = searchTerms.get(course.id)!;
-      if (name === term || code === term || exactAliases.has(course.code ?? '')) return 0;
-      if (name.startsWith(term)) return 1;
-      return name.includes(term) ? 2 : 3;
-    };
+    const relevance = (course: DirectoryCourse) => scores!.get(course.id) ?? 9;
     matched.sort((a, b) => relevance(a) - relevance(b) ||
       Number(preferred?.has(b.id) ?? false) - Number(preferred?.has(a.id) ?? false) ||
       count(b) - count(a) ||

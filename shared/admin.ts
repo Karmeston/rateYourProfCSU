@@ -95,7 +95,7 @@ export type ModerationLog = {
   target_id: string;
   action: keyof typeof actionLabels;
   reason: string;
-  actor: 'cli' | 'admin';
+  actor: 'cli' | 'admin' | 'agent';
   target_revision: number | null;
   created_at: string;
 };

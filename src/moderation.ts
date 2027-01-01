@@ -55,7 +55,7 @@ export async function moderate(
     revision: number;
     reason: string;
     requestId?: string;
-    actor?: 'cli' | 'admin';
+    actor?: 'cli' | 'admin' | 'agent';
   },
 ) {
   const target = Object.hasOwn(moderationTargets, kind)
@@ -77,7 +77,7 @@ export async function moderate(
     throw new ModerationError('invalid', '类型、操作、编号、版本或处理理由不合法');
   const token = requestId ?? crypto.randomUUID();
   const activeClause =
-    actor === 'admin' &&
+    (actor === 'admin' || actor === 'agent') &&
     ['approve', 'restore'].includes(action) &&
     ['course_reviews', 'teacher_reviews', 'course_supplements'].includes(target.table)
       ? ' AND withdrawn_at IS NULL'
