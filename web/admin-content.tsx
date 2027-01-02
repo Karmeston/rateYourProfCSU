@@ -102,6 +102,38 @@ export function AdminContent({ kind, relogin }: { kind: ModerationKind; relogin:
     </section>
   );
 }
+const defaultActionReasons: Record<keyof typeof actionLabels, string> = {
+  approve: '后台通过审核',
+  reject: '后台不通过',
+  hide: '后台隐藏',
+  restore: '后台恢复公开',
+  resolve: '后台标记已处理',
+  dismiss: '后台不采纳',
+};
+
+const primaryActions = new Set<keyof typeof actionLabels>(['approve', 'restore', 'resolve']);
+
+function visibleActions(item: AdminItem): (keyof typeof actionLabels)[] {
+  const allowed = new Set(item.actions);
+  const preferred: (keyof typeof actionLabels)[] =
+    item.status === 'pending'
+      ? allowed.has('reject')
+        ? ['approve', 'reject']
+        : ['approve', 'hide']
+      : item.status === 'published'
+        ? ['hide']
+        : item.status === 'rejected'
+          ? ['restore']
+          : item.status === 'open'
+            ? ['resolve', 'dismiss']
+            : item.status === 'resolved'
+              ? ['dismiss']
+              : item.status === 'dismissed'
+                ? ['resolve']
+                : item.actions;
+  return preferred.filter((action) => allowed.has(action));
+}
+
 function AdminContentItem({
   item,
   changed,
@@ -112,32 +144,32 @@ function AdminContentItem({
   relogin: () => void;
 }) {
   const [expanded, setExpanded] = useState(false),
-    [action, setAction] = useState(''),
     [reason, setReason] = useState(''),
-    [busy, setBusy] = useState(false),
+    [busyAction, setBusyAction] = useState<string | null>(null),
     [error, setError] = useState(''),
     [status, setStatus] = useState<number>();
-  const request = useRef(randomUuid()),
+  const lastAttempt = useRef<{ key: string; requestId: string } | null>(null),
     lock = useRef(false);
-  function edited() {
-    request.current = randomUuid();
+  const actions = visibleActions(item);
+  async function runAction(action: keyof typeof actionLabels) {
+    if (lock.current) return;
+    const finalReason = reason.trim() || defaultActionReasons[action];
+    const key = `${action}\0${finalReason}`;
+    if (lastAttempt.current?.key !== key) {
+      lastAttempt.current = { key, requestId: randomUuid() };
+    }
+    lock.current = true;
+    setBusyAction(action);
     setError('');
     setStatus(undefined);
-  }
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (lock.current || !action || !reason.trim()) return;
-    lock.current = true;
-    setBusy(true);
-    setError('');
     try {
       await adminRequest('moderate', {
         kind: item.kind,
         id: item.id,
         action,
         revision: item.revision,
-        reason,
-        requestId: request.current,
+        reason: finalReason,
+        requestId: lastAttempt.current.requestId,
       });
       changed();
     } catch (cause) {
@@ -149,7 +181,7 @@ function AdminContentItem({
       );
     } finally {
       lock.current = false;
-      setBusy(false);
+      setBusyAction(null);
     }
   }
   return (
@@ -196,55 +228,46 @@ function AdminContentItem({
           )}
         </details>
       )}
-      <form
-        className="admin-action-form"
-        aria-label={
-          item.kind === 'report'
-            ? '处理举报'
-            : item.kind === 'feedback'
-              ? '处理站内反馈'
-              : '处理原内容'
-        }
-        onSubmit={(event) => void submit(event)}
-      >
-        <label>
-          处理方式{' '}
-          <select
-            required
-            disabled={busy}
-            value={action}
-            onChange={(event) => {
-              setAction(event.target.value);
-              edited();
-            }}
-          >
-            <option value="">请选择</option>
-            {item.actions.map((value) => (
-              <option key={value} value={value}>
-                {actionLabels[value]}
-              </option>
+      {actions.length > 0 && (
+        <div
+          className="admin-action-form"
+          role="group"
+          aria-label={
+            item.kind === 'report'
+              ? '处理举报'
+              : item.kind === 'feedback'
+                ? '处理站内反馈'
+                : '处理原内容'
+          }
+        >
+          <div className="admin-action-buttons">
+            {actions.map((value) => (
+              <button
+                key={value}
+                type="button"
+                className={primaryActions.has(value) ? 'primary-button' : 'secondary-button'}
+                disabled={!!busyAction}
+                onClick={() => void runAction(value)}
+              >
+                {busyAction === value ? '正在处理…' : actionLabels[value]}
+              </button>
             ))}
-          </select>
-        </label>
-        <label>
-          处理理由{' '}
-          <textarea
-            required
-            rows={2}
-            disabled={busy}
+          </div>
+          <input
+            className="admin-reason-input"
+            aria-label="处理备注（选填）"
+            disabled={!!busyAction}
             maxLength={500}
             value={reason}
             onChange={(event) => {
               setReason(event.target.value);
-              edited();
+              setError('');
+              setStatus(undefined);
             }}
-            placeholder="简要说明核对依据或处理原因"
+            placeholder="备注（选填，留空可直接点击操作）"
           />
-        </label>
-        <button className="primary-button" disabled={busy || !action || !reason.trim()}>
-          {busy ? '正在处理…' : '确认处理'}
-        </button>
-      </form>
+        </div>
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}{' '}

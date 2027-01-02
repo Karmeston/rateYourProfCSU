@@ -134,20 +134,21 @@
 .admin-action-form {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.65rem;
   margin-top: 1rem;
 }
-.admin-action-form label,
+.admin-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.admin-reason-input {
+  flex: 1 1 220px;
+}
 .admin-login label {
   display: grid;
   gap: 0.4rem;
-}
-.admin-action-form label:nth-child(2) {
-  flex: 1 1 300px;
-}
-.admin-action-form textarea {
-  width: 100%;
 }
 .admin-login {
   max-width: 420px;

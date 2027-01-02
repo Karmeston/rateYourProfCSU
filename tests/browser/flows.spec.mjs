@@ -70,13 +70,11 @@ test('图片处理失败不上传，多附件中断重试后才可审核、隐�
   await button(page, '完成').click();
   expect(uploads).toBe(3);
   await button(admin, '刷新').click();
-  for (const [status, action] of [['pending','approve'], ['published','hide'], ['rejected','restore']]) {
+  for (const [status, actionName] of [['pending', '通过审核'], ['published', '隐藏'], ['rejected', '恢复公开']]) {
     await admin.locator('.admin-toolbar select').selectOption(status);
     const item = admin.locator('.admin-items li').first();
     await expect(item).toContainText('second.pdf');
-    await item.locator('select').selectOption(action);
-    await item.locator('textarea').fill('核查资料');
-    await button(item, '确认处理').click();
+    await button(item, actionName).click();
     await expect(admin.getByText('共 0 条记录')).toBeVisible();
   }
 });
@@ -165,9 +163,7 @@ test('反馈页支持站内提交直达后台处理，并展示 GitHub 与邮箱
   const item = admin.locator('.admin-items li').first();
   await expect(item).toContainText('统计数据分析');
   await expect(item).toContainText('课程信息测试反馈');
-  await item.locator('select').selectOption('resolve');
-  await item.locator('textarea').fill('已确认并处理');
-  await button(item, '确认处理').click();
+  await button(item, '标记已处理').click();
   await expect(admin.getByText('共 0 条记录')).toBeVisible();
 });
 
